@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>香港天九館 · 懷舊霓虹茶樓實況版</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="srAnnouncer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Top Header (Hong Kong Neon Signboard Bar) -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="hk-neon-sign" aria-label="香港天九館">
+        <span class="neon-mark" aria-hidden="true">🀄</span>
+        <span class="neon-main">香港天九館</span>
+        <span class="neon-sub">港式雀館 · STREAM</span>
+      </span>
+    </div>
+
+    <div id="roomHud" class="room-hud" hidden>
+      <div class="hud-pill hud-code">
+        <span>房號</span>
+        <strong id="hudRoomCode">----</strong>
+        <button id="copyInviteBtn" type="button" class="btn-chip" aria-label="複製邀請連結">📋 複製連結</button>
+      </div>
+      <div id="hudRoundInfo" class="hud-pill hud-round">等待開局</div>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="toggleCheatSheetBtn" type="button" class="btn btn-gold" aria-pressed="false" aria-controls="cheatSheetDock">
+        📖 出貓紙 <kbd class="kbd-hint">H</kbd>
+      </button>
+      <button id="toggleTileNamesBtn" type="button" class="btn btn-ghost" aria-pressed="true">
+        🏷️ 牌名：開
+      </button>
+      <button id="toggleBgmBtn" type="button" class="btn btn-ghost" aria-pressed="true" aria-label="切換背景音樂">
+        🎵 音樂：開
+      </button>
+      <button id="toggleSoundBtn" type="button" class="btn btn-ghost" aria-pressed="true" aria-label="切換出牌音效">
+        🔊 音效
+      </button>
+      <button id="leaveRoomBtn" type="button" class="btn btn-danger-soft" hidden>
+        離開牌枱
+      </button>
+    </div>
+  </header>
+
+  <!-- Non-Blocking Docked Cheat Sheet (出貓紙 — toggles ON/OFF permanently without covering any tiles!) -->
+  <section id="cheatSheetDock" class="cheat-sheet-dock" aria-label="天九出貓紙對照圖" hidden>
+    <div class="cheat-sheet-bar">
+      <div class="cheat-sheet-title-wrap">
+        <span class="cheat-sheet-heading">📖 天九出貓紙（長期顯示・唔會遮住啲牌）</span>
+        <span class="cheat-sheet-tip">文子擺上面・武子擺下面｜左邊四大（天對九・地對八・人對七・鵝對五）｜右邊其餘文子＋至尊山雞</span>
+      </div>
+      <div class="cheat-sheet-bar-actions">
+        <button id="downloadChartBtn" type="button" class="btn btn-gold-soft btn-sm">⬇️ 下載出貓紙 (OBS)</button>
+        <button id="closeCheatSheetBtn" type="button" class="btn btn-secondary btn-sm">✕ 收起出貓紙</button>
+      </div>
+    </div>
+    <div id="cheatSheetBody" class="cheat-sheet-body"></div>
+  </section>
+
+  <!-- Main Area -->
+  <main class="app-main">
+    <!-- LOBBY VIEW -->
+    <section id="lobbyView" class="lobby-view">
+      <div class="lobby-hero">
+        <div class="hk-lantern-row" aria-hidden="true">🏮 九龍霓虹雀館 · 冰室飲茶開枱 🏮</div>
+        <h1>香港懷舊打天九 · 同街坊觀眾一齊開枱！</h1>
+        <p class="lobby-subtitle">
+          正宗廣東 32 隻文武天九、一局一局結棟計分、揀 10 位香港地道角色落場，對電腦或 4 人聯機邊打邊吹水！
+        </p>
+      </div>
+
+      <!-- Player Profile & 10 Big-Headshot Hong Kong Character Selector -->
+      <div class="profile-card">
+        <div class="profile-top-row">
+          <div class="profile-field profile-name-field">
+            <label for="playerNameInput" class="field-label">你嘅街坊稱呼（玩家名）</label>
+            <input id="playerNameInput" type="text" maxlength="16" autocomplete="nickname" placeholder="例如：旺角阿明" value="玩家">
+          </div>
+          <div id="selectedCharPreview" class="selected-char-preview"></div>
+        </div>
+        <div class="profile-field profile-chars-field">
+          <span id="avatarPickerLabel" class="field-label">揀一位香港代表角色落場（10 選 1・大頭清晰顯示）</span>
+          <div id="avatarPicker" class="character-grid" role="group" aria-labelledby="avatarPickerLabel"></div>
+        </div>
+      </div>
+
+      <!-- Play Mode Cards -->
+      <div class="mode-grid">
+        <div class="mode-card mode-solo">
+          <div class="mode-icon" aria-hidden="true">🧋</div>
+          <h2>單人對電腦（即時開枱）</h2>
+          <p>嗌杯奶茶即刻開打！你同 3 位香港街坊電腦對戰，練熟文武牌同至尊山雞！</p>
+          <button id="startSoloBtn" type="button" class="btn btn-primary btn-lg">立即對電腦開打</button>
+        </div>
+
+        <div class="mode-card mode-quick">
+          <div class="mode-icon" aria-hidden="true">⚡</div>
+          <h2>搵等緊開局嘅玩家對打</h2>
+          <p>自動配對加入公開等待中嘅牌枱（最多 4 人），未有枱就自動幫你開張公開枱等人入！</p>
+          <button id="quickMatchBtn" type="button" class="btn btn-emerald btn-lg">快速配對 / 搵腳開枱</button>
+        </div>
+
+        <div class="mode-card mode-host">
+          <div class="mode-icon" aria-hidden="true">🏮</div>
+          <h2>開新枱（Stream 邀觀眾）</h2>
+          <label for="roomTitleInput" class="visually-hidden">牌枱名稱</label>
+          <input id="roomTitleInput" type="text" maxlength="24" placeholder="例如：旺角霓虹天九枱">
+          <button id="createRoomBtn" type="button" class="btn btn-gold btn-lg">開新枱攞房號</button>
+        </div>
+      </div>
+
+      <!-- Open Waiting Rooms & Join by Code -->
+      <div class="open-tables-panel">
+        <div class="open-tables-header">
+          <div>
+            <h2>等緊開遊戲嘅牌枱（香港公開雀館大廳）</h2>
+            <p class="muted-text">實時更新 — 見到街坊等緊就可以一鍵入枱開打！</p>
+          </div>
+          <form id="joinCodeForm" class="join-code-form">
+            <label for="joinCodeInput" class="visually-hidden">輸入房號加入</label>
+            <input id="joinCodeInput" type="text" maxlength="6" placeholder="輸入房號 (如 A8K2)" required>
+            <button type="submit" class="btn btn-secondary">房號加入</button>
+          </form>
+        </div>
+        <div id="lobbyRoomsList" class="lobby-rooms-list">
+          <div class="empty-lobby">暫時未有等待中嘅公開牌枱 — 你可以開新枱或者按「快速配對」！</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAME TABLE VIEW -->
+    <section id="gameView" class="game-view" hidden>
+      <!-- Center Play Table -->
+      <div class="table-stage">
+        <div class="felt-table">
+          <!-- Classic Cantonese Parlor Brass Corner Ornaments & Felt Watermark -->
+          <span class="felt-corner tl" aria-hidden="true"></span>
+          <span class="felt-corner tr" aria-hidden="true"></span>
+          <span class="felt-corner bl" aria-hidden="true"></span>
+          <span class="felt-corner br" aria-hidden="true"></span>
+          <div class="felt-watermark" aria-hidden="true">
+            <span class="wm-top">香港天九館</span>
+            <span class="wm-sub">大殺三方・飲茶開枱</span>
+          </div>
+
+          <!-- Seat 2: Top (對家) -->
+          <div id="seatSlotTop" class="seat-slot seat-top"></div>
+
+          <!-- Middle Row: Left (上家) + Center Arena + Right (下家) -->
+          <div class="table-middle-row">
+            <div id="seatSlotLeft" class="seat-slot seat-left"></div>
+
+            <div class="center-arena">
+              <!-- Live Trick Info Pill -->
+              <div id="trickStatusBanner" class="trick-status-banner">準備開局...</div>
+
+              <!-- Instant Bonus Toast (賀尊 / 賀四大) -->
+              <div id="bonusBanner" class="bonus-banner" hidden></div>
+
+              <!-- Animated Play FX Layer (Impact Ring + Callout Stamp) -->
+              <div id="playFxLayer" class="play-fx-layer" aria-hidden="true"></div>
+
+              <!-- 4 Trick Play Zones -->
+              <div id="trickBoard" class="trick-board">
+                <div id="playZoneTop" class="play-zone play-zone-top"></div>
+                <div id="playZoneLeft" class="play-zone play-zone-left"></div>
+                <div id="playZoneCenter" class="play-zone-center">
+                  <div id="trickResultToast" class="trick-result-toast" hidden></div>
+                </div>
+                <div id="playZoneRight" class="play-zone play-zone-right"></div>
+                <div id="playZoneBottom" class="play-zone play-zone-bottom"></div>
+              </div>
+            </div>
+
+            <div id="seatSlotRight" class="seat-slot seat-right"></div>
+          </div>
+
+          <!-- Waiting Room Overlay (covers full felt table without clipping) -->
+          <div id="waitingOverlay" class="arena-overlay" hidden>
+            <div class="overlay-card">
+              <h2 id="waitingTitle">等待玩家入枱...</h2>
+              <div class="waiting-code-box">
+                <span>邀請房號</span>
+                <strong id="waitingRoomCode">----</strong>
+                <button id="waitingCopyBtn" type="button" class="btn btn-gold btn-sm">📋 複製邀請連結</button>
+              </div>
+              <div id="waitingSeatsGrid" class="waiting-seats-grid"></div>
+              <p id="waitingHint" class="muted-text">最多 4 位真人玩家對打；未齊 4 人時，枱主可隨時補電腦開局！</p>
+              <div class="waiting-actions">
+                <button id="startMatchBtn" type="button" class="btn btn-primary btn-lg">🎲 開始遊戲（空位補電腦）</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Round Over Settlement Overlay -->
+          <div id="roundOverOverlay" class="arena-overlay" hidden>
+            <div class="overlay-card overlay-card-wide">
+              <div id="roundOverBadge" class="round-over-badge">第 1 局結算</div>
+              <h2 id="roundOverHeadline">結牌結果</h2>
+              <div id="roundOverSub" class="round-over-sub"></div>
+              <div class="score-table-wrap">
+                <table class="score-table">
+                  <caption class="visually-hidden">本局天九棟數及計分明細</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">玩家</th>
+                      <th scope="col">棟數</th>
+                      <th scope="col">結算狀態</th>
+                      <th scope="col">本局分數</th>
+                      <th scope="col">累計總分</th>
+                    </tr>
+                  </thead>
+                  <tbody id="roundScoreTbody"></tbody>
+                </table>
+              </div>
+              <div id="nextBankerNotice" class="next-banker-notice"></div>
+              <div class="waiting-actions">
+                <button id="nextRoundBtn" type="button" class="btn btn-primary btn-lg">🎲 開始下一局</button>
+                <span id="waitHostNextText" class="muted-text" hidden>等待枱主按「開始下一局」...</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Seat 0: Bottom (You) -->
+          <div class="bottom-player-area">
+            <div id="seatSlotBottom" class="seat-slot seat-bottom"></div>
+
+            <!-- Special Combo Quick-Select Banner (auto-shows when holding 至尊山雞 or 四大!) -->
+            <div id="specialHandBanner" class="special-hand-banner" hidden></div>
+
+            <!-- Action Controls & Live Combo Preview -->
+            <div id="actionBar" class="action-bar" hidden>
+              <div id="selectionPreview" class="selection-preview">請點選要出嘅牌</div>
+              <div class="action-buttons">
+                <button id="playFaceUpBtn" type="button" class="btn btn-primary" disabled>打出牌</button>
+                <button id="discardFaceDownBtn" type="button" class="btn btn-secondary" hidden disabled>暗墊 (躝牌)</button>
+                <button id="hintComboBtn" type="button" class="btn btn-gold-soft">💡 提示可出牌</button>
+                <button id="clearSelectionBtn" type="button" class="btn btn-ghost">重選</button>
+              </div>
+            </div>
+
+            <!-- Player's 8-Tile Hand -->
+            <div id="myHandContainer" class="my-hand" role="group" aria-label="你嘅手牌"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Sidebar: Hong Kong Chat & Emotes -->
+      <aside class="chat-sidebar" aria-label="即時聊天與表情">
+        <div class="sidebar-header">
+          <h2>💬 雀館吹水 &amp; 表情</h2>
+          <button id="sidebarRefBtn" type="button" class="btn-chip">📖 出貓紙</button>
+        </div>
+
+        <!-- Quick Emojis & Authentic HK Slang -->
+        <div class="emote-panel">
+          <div class="emote-row" role="group" aria-label="快速表情公仔">
+            <button type="button" class="emote-btn" data-emoji="😂" data-text="笑死我！">😂</button>
+            <button type="button" class="emote-btn" data-emoji="🔥" data-text="夠晒鑊氣！">🔥</button>
+            <button type="button" class="emote-btn" data-emoji="😱" data-text="嘩！咁大！">😱</button>
+            <button type="button" class="emote-btn" data-emoji="🧋" data-text="飲啖奶茶先！">🧋</button>
+            <button type="button" class="emote-btn" data-emoji="🐓" data-text="山雞出動！">🐓</button>
+            <button type="button" class="emote-btn" data-emoji="💀" data-text="食白果啦…">💀</button>
+            <button type="button" class="emote-btn" data-emoji="🧧" data-text="多謝老闆！">🧧</button>
+            <button type="button" class="emote-btn" data-emoji="🀄" data-text="大殺三方！">🀄</button>
+          </div>
+          <div class="phrase-row" role="group" aria-label="港式地道快捷語">
+            <button type="button" class="phrase-btn" data-emoji="🧋" data-text="飲茶先啦！">飲茶先啦！</button>
+            <button type="button" class="phrase-btn" data-emoji="🍋" data-text="加杯凍檸茶！">加杯凍檸茶！</button>
+            <button type="button" class="phrase-btn" data-emoji="👑" data-text="山雞無敵！">山雞無敵！</button>
+            <button type="button" class="phrase-btn" data-emoji="🔥" data-text="大殺三方！">大殺三方！</button>
+            <button type="button" class="phrase-btn" data-emoji="💸" data-text="唔好走數呀！">唔好走數！</button>
+            <button type="button" class="phrase-btn" data-emoji="😏" data-text="食白果啦！">食白果啦！</button>
+          </div>
+        </div>
+
+        <!-- Chat Feed -->
+        <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
+
+        <!-- Chat Input Form -->
+        <form id="chatForm" class="chat-form">
+          <label for="chatInput" class="visually-hidden">輸入聊天訊息</label>
+          <input id="chatInput" type="text" maxlength="160" placeholder="打字吹水… (Enter 發送)" autocomplete="off">
+          <button type="submit" class="btn btn-primary btn-sm">發送</button>
+        </form>
+      </aside>
+    </section>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="errorToast" class="error-toast" role="alert" hidden></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
