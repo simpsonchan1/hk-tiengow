@@ -29,6 +29,11 @@ const el = {
   downloadChartBtn: document.getElementById('downloadChartBtn'),
 
   sidebarRefBtn: document.getElementById('sidebarRefBtn'),
+  mobileChatToggleBtn: document.getElementById('mobileChatToggleBtn'),
+  mobileUnreadBadge: document.getElementById('mobileUnreadBadge'),
+  mobileChatBackdrop: document.getElementById('mobileChatBackdrop'),
+  chatSidebar: document.getElementById('chatSidebar'),
+  closeMobileChatBtn: document.getElementById('closeMobileChatBtn'),
   toggleTileNamesBtn: document.getElementById('toggleTileNamesBtn'),
   toggleBgmBtn: document.getElementById('toggleBgmBtn'),
   toggleSoundBtn: document.getElementById('toggleSoundBtn'),
@@ -102,6 +107,8 @@ let roomState = null;
 let selectedTileIds = new Set();
 let showTileNames = true;
 let cheatSheetOpen = false;
+let mobileChatOpen = false;
+let unreadChatCount = 0;
 let toastTimer = null;
 let lastAnimatedSeq = 0;
 let lastBonusId = null;
@@ -161,7 +168,9 @@ el.cheatSheetBody.innerHTML = renderDockedCheatSheetHtml();
 // Audio auto-unlock on first user gesture + button sync
 function syncAudioButtons() {
   el.toggleBgmBtn.setAttribute('aria-pressed', String(sound.bgmEnabled));
-  el.toggleBgmBtn.textContent = sound.bgmEnabled ? '🎵 音樂：開' : '🔇 音樂：關';
+  el.toggleBgmBtn.innerHTML = sound.bgmEnabled
+    ? '🎵 <span class="btn-lbl-long">音樂：開</span>'
+    : '🔇 <span class="btn-lbl-long">音樂：關</span>';
   el.toggleSoundBtn.setAttribute('aria-pressed', String(sound.sfxEnabled));
   el.toggleSoundBtn.textContent = sound.sfxEnabled ? '🔊 音效' : '🔇 靜音';
 }
@@ -173,8 +182,23 @@ function setCheatSheetOpen(flag) {
   el.cheatSheetDock.hidden = !cheatSheetOpen;
   el.toggleCheatSheetBtn.setAttribute('aria-pressed', String(cheatSheetOpen));
   el.toggleCheatSheetBtn.innerHTML = cheatSheetOpen
-    ? '📖 出貓紙：開 <kbd class="kbd-hint">H</kbd>'
-    : '📖 出貓紙 <kbd class="kbd-hint">H</kbd>';
+    ? '📖 <span class="btn-lbl-long">出貓紙：開</span><span class="btn-lbl-short">收貓紙</span> <kbd class="kbd-hint">H</kbd>'
+    : '📖 <span class="btn-lbl-long">出貓紙</span><span class="btn-lbl-short">貓紙</span> <kbd class="kbd-hint">H</kbd>';
+}
+
+function setMobileChatOpen(flag) {
+  mobileChatOpen = Boolean(flag);
+  el.chatSidebar.classList.toggle('mobile-open', mobileChatOpen);
+  el.mobileChatBackdrop.hidden = !mobileChatOpen;
+  el.mobileChatToggleBtn.setAttribute('aria-expanded', String(mobileChatOpen));
+  if (mobileChatOpen) {
+    unreadChatCount = 0;
+    el.mobileUnreadBadge.hidden = true;
+    el.mobileUnreadBadge.textContent = '0';
+    requestAnimationFrame(() => {
+      el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
+    });
+  }
 }
 
 function showToast(message) {
@@ -260,6 +284,11 @@ function handleServerMessage(msg) {
       if (msg.entry.kind === 'chat' && msg.entry.seat !== undefined && msg.entry.seat !== null) {
         showSeatBubble(msg.entry.seat, msg.entry.text);
         sound.playChatPop();
+        if (!mobileChatOpen && window.innerWidth <= 820) {
+          unreadChatCount = Math.min(99, unreadChatCount + 1);
+          el.mobileUnreadBadge.textContent = String(unreadChatCount);
+          el.mobileUnreadBadge.hidden = false;
+        }
       }
       break;
     case 'emote_event':
@@ -281,10 +310,12 @@ function handleServerMessage(msg) {
 // ---------- Lobby Rendering ----------
 function showLobbyView() {
   document.body.classList.remove('in-game');
+  setMobileChatOpen(false);
   el.lobbyView.hidden = false;
   el.gameView.hidden = true;
   el.roomHud.hidden = true;
   el.leaveRoomBtn.hidden = true;
+  el.mobileChatToggleBtn.hidden = true;
 }
 
 function showGameView() {
@@ -293,6 +324,7 @@ function showGameView() {
   el.gameView.hidden = false;
   el.roomHud.hidden = false;
   el.leaveRoomBtn.hidden = false;
+  el.mobileChatToggleBtn.hidden = false;
 }
 
 function renderLobby(rooms) {
@@ -845,7 +877,13 @@ function copyInviteLink() {
 // ---------- Event Listeners ----------
 el.toggleCheatSheetBtn.addEventListener('click', () => setCheatSheetOpen(!cheatSheetOpen));
 el.closeCheatSheetBtn.addEventListener('click', () => setCheatSheetOpen(false));
-el.sidebarRefBtn.addEventListener('click', () => setCheatSheetOpen(!cheatSheetOpen));
+el.sidebarRefBtn.addEventListener('click', () => {
+  setMobileChatOpen(false);
+  setCheatSheetOpen(!cheatSheetOpen);
+});
+el.mobileChatToggleBtn.addEventListener('click', () => setMobileChatOpen(!mobileChatOpen));
+el.closeMobileChatBtn.addEventListener('click', () => setMobileChatOpen(false));
+el.mobileChatBackdrop.addEventListener('click', () => setMobileChatOpen(false));
 
 document.addEventListener('keydown', (e) => {
   const tag = document.activeElement?.tagName;
