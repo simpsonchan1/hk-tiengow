@@ -30,19 +30,22 @@
 
     <div class="topbar-actions">
       <button id="toggleCheatSheetBtn" type="button" class="btn btn-gold" aria-pressed="false" aria-controls="cheatSheetDock">
-        📖 出貓紙 <kbd class="kbd-hint">H</kbd>
+        📖 <span class="btn-lbl-long">出貓紙</span><span class="btn-lbl-short">貓紙</span> <kbd class="kbd-hint">H</kbd>
       </button>
-      <button id="toggleTileNamesBtn" type="button" class="btn btn-ghost" aria-pressed="true">
+      <button id="mobileChatToggleBtn" type="button" class="btn btn-emerald mobile-only" aria-expanded="false" aria-controls="chatSidebar" hidden>
+        💬 吹水 <span id="mobileUnreadBadge" class="unread-badge" hidden>0</span>
+      </button>
+      <button id="toggleTileNamesBtn" type="button" class="btn btn-ghost hide-mobile-xs" aria-pressed="true">
         🏷️ 牌名：開
       </button>
       <button id="toggleBgmBtn" type="button" class="btn btn-ghost" aria-pressed="true" aria-label="切換背景音樂">
-        🎵 音樂：開
+        🎵 <span class="btn-lbl-long">音樂：開</span>
       </button>
-      <button id="toggleSoundBtn" type="button" class="btn btn-ghost" aria-pressed="true" aria-label="切換出牌音效">
+      <button id="toggleSoundBtn" type="button" class="btn btn-ghost hide-mobile-xs" aria-pressed="true" aria-label="切換出牌音效">
         🔊 音效
       </button>
       <button id="leaveRoomBtn" type="button" class="btn btn-danger-soft" hidden>
-        離開牌枱
+        <span class="btn-lbl-long">離開牌枱</span><span class="btn-lbl-short">離枱</span>
       </button>
     </div>
   </header>
@@ -250,11 +253,15 @@
         </div>
       </div>
 
-      <!-- Right Sidebar: Hong Kong Chat & Emotes -->
-      <aside class="chat-sidebar" aria-label="即時聊天與表情">
+      <!-- Right Sidebar: Hong Kong Chat & Emotes (Slide-Up Drawer on Mobile) -->
+      <div id="mobileChatBackdrop" class="mobile-chat-backdrop" hidden></div>
+      <aside id="chatSidebar" class="chat-sidebar" aria-label="即時聊天與表情">
         <div class="sidebar-header">
           <h2>💬 雀館吹水 &amp; 表情</h2>
-          <button id="sidebarRefBtn" type="button" class="btn-chip">📖 出貓紙</button>
+          <div class="sidebar-header-actions">
+            <button id="sidebarRefBtn" type="button" class="btn-chip">📖 出貓紙</button>
+            <button id="closeMobileChatBtn" type="button" class="btn-chip mobile-only" aria-label="關閉聊天室">✕ 關閉</button>
+          </div>
         </div>
 
         <!-- Quick Emojis & Authentic HK Slang -->
