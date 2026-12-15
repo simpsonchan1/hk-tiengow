@@ -2195,73 +2195,150 @@ dialog::backdrop {
     height: 100%;
   }
 
-  /* Mobile Lobby Polish */
+  /* Mobile Lobby — Compact One-Screen Fit (pick character & start immediately without scrolling!) */
   .app-main {
-    padding: 8px 10px 24px;
+    padding: 6px 8px 14px;
   }
   .lobby-view {
-    gap: 14px;
-    margin-top: 2px;
+    gap: 8px;
+    margin-top: 0;
   }
   .lobby-hero {
-    padding: 6px 4px 0;
+    padding: 2px 2px 0;
+  }
+  .hk-lantern-row {
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    margin-bottom: 2px;
   }
   .lobby-hero h1 {
-    font-size: 1.32rem;
-    margin-bottom: 4px;
+    font-size: 1.08rem;
+    margin-bottom: 0;
   }
   .lobby-subtitle {
-    font-size: 0.84rem;
+    display: none;
   }
   .profile-card {
-    padding: 12px;
-    gap: 10px;
+    padding: 8px 10px;
+    gap: 8px;
+    border-radius: 14px;
+  }
+  .profile-top-row {
+    gap: 8px;
+  }
+  .profile-name-field {
+    flex: 1 1 120px;
+  }
+  .profile-name-field input[type="text"] {
+    padding: 6px 9px;
+    font-size: 0.84rem;
+  }
+  .field-label {
+    font-size: 0.74rem;
   }
   .selected-char-preview {
-    padding: 8px 10px;
-    gap: 10px;
+    padding: 5px 8px;
+    gap: 8px;
+    flex: 1 1 170px;
   }
   .selected-char-preview img {
-    width: 60px;
-    height: 60px;
+    width: 42px;
+    height: 42px;
   }
-  /* Mobile 10-Character Horizontal Mini-Cards (2 columns x 5 compact rows) */
+  .preview-char-name {
+    font-size: 0.82rem;
+  }
+  .preview-char-title,
+  .preview-char-tagline {
+    display: none;
+  }
+  /* Compact 5x2 Grid: ALL 10 Hong Kong Characters visible at once with zero scrolling! */
   .character-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
   }
   .char-card {
-    flex-direction: row;
+    flex-direction: column;
     align-items: center;
-    text-align: left;
-    padding: 6px 8px;
-    gap: 9px;
+    text-align: center;
+    padding: 4px 2px 5px;
+    gap: 3px;
+    border-radius: 10px;
   }
   .char-card-img {
-    width: 52px;
-    height: 52px;
+    width: 46px;
+    height: 46px;
     flex-shrink: 0;
   }
   .char-card-name {
-    font-size: 0.86rem;
-    display: block;
+    font-size: 0.66rem;
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
   }
   .char-card-role {
     display: none;
   }
+  /* Compact Mode Cards: Solo + Quick Match side-by-side, Create Room below */
   .mode-grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
   }
   .mode-card {
-    padding: 14px;
-    gap: 8px;
+    padding: 9px 8px;
+    gap: 6px;
+    border-radius: 13px;
+  }
+  .mode-card.mode-host {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 8px 10px;
+  }
+  .mode-card.mode-host .mode-icon,
+  .mode-card.mode-host h2 {
+    display: none;
+  }
+  .mode-card.mode-host input {
+    flex: 1 1 140px;
+    padding: 7px 10px;
+    font-size: 0.84rem;
+  }
+  .mode-card.mode-host .btn {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+    font-size: 0.82rem;
   }
   .mode-icon {
-    font-size: 1.5rem;
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+  .mode-card h2 {
+    font-size: 0.86rem;
+  }
+  .mode-card p {
+    display: none;
+  }
+  .mode-card .btn-lg {
+    padding: 8px 8px;
+    font-size: 0.8rem;
   }
   .open-tables-panel {
-    padding: 14px;
+    padding: 10px;
+    border-radius: 14px;
+  }
+  .open-tables-header {
+    margin-bottom: 8px;
+    gap: 6px;
+  }
+  .open-tables-header h2 {
+    font-size: 0.9rem;
+  }
+  .open-tables-header .muted-text {
+    display: none;
   }
   .join-code-form {
     width: 100%;
@@ -2269,6 +2346,16 @@ dialog::backdrop {
   .join-code-form input {
     flex: 1;
     width: auto;
+    padding: 7px 10px;
+    font-size: 0.84rem;
+  }
+  .join-code-form .btn {
+    padding: 7px 12px;
+    font-size: 0.82rem;
+  }
+  .empty-lobby {
+    padding: 10px 8px;
+    font-size: 0.78rem;
   }
 
   /* Mobile Portrait Felt Table: 3 Opponents Across Top | Full-Width Center Arena | 4x2 Hand Bottom */
@@ -2447,31 +2534,42 @@ dialog::backdrop {
     white-space: nowrap;
   }
 
+  /* Single-Row 8-Tile Hand on Mobile (ALL tiles in ONE horizontal row, zero wrapping!) */
   .my-hand {
     width: 100%;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px;
-    padding: 2px 0 0;
-    min-height: 0;
-    justify-items: center;
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 2px;
+    padding: 4px 0 0;
+    min-height: 88px;
+    overflow: visible;
   }
   .hand-tile-btn {
-    width: 100%;
-    padding: 3px 2px;
+    flex: 1 1 0;
+    max-width: 48px;
+    min-width: 0;
+    padding: 2px 1px;
     gap: 2px;
-    border-radius: 9px;
+    border-radius: 7px;
+    border-width: 1.5px;
   }
   .hand-tile-btn.selected {
-    transform: translateY(-7px);
+    transform: translateY(-9px);
   }
   .hand-tile-btn .domino-svg {
-    width: 36px;
-    height: 72px;
+    width: 100%;
+    max-width: 38px;
+    height: auto;
+    aspect-ratio: 1 / 2;
   }
   .tile-name-pill {
-    font-size: 0.66rem;
-    padding: 0 5px;
+    font-size: 0.56rem;
+    padding: 0 2px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* Mobile Overlays (Waiting & Round Settlement) */
@@ -2493,24 +2591,104 @@ dialog::backdrop {
     padding: 5px 4px;
   }
 
-  /* Mobile Docked Cheat Sheet (Scrollable horizontally & vertically, NEVER covers hand!) */
+  /* Mobile Docked Cheat Sheet — ZERO horizontal/vertical scroll! Fits completely inside 390px! */
   .cheat-sheet-dock {
-    padding: 4px 6px 2px;
+    padding: 3px 6px 2px;
   }
   .cheat-sheet-bar {
-    padding: 4px 8px;
+    padding: 3px 8px;
   }
   .cheat-sheet-heading {
-    font-size: 0.76rem;
+    font-size: 0.72rem;
+  }
+  .cheat-sheet-bar-actions #downloadChartBtn {
+    display: none;
   }
   .cheat-sheet-body {
-    max-height: 32dvh;
-    overflow: auto;
-    -webkit-overflow-scrolling: touch;
-    padding: 5px 6px;
+    max-height: none;
+    overflow: hidden;
+    padding: 4px 5px;
   }
   .hkc-board {
-    min-width: 720px;
+    min-width: 0;
+    width: 100%;
+    gap: 4px;
+  }
+  .hkc-band {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .hkc-band-label {
+    display: none;
+  }
+  .hkc-grid-top {
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .hkc-grid-bottom {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .hkc-cell {
+    grid-column: auto !important;
+    border-radius: 5px;
+    gap: 1px;
+  }
+  .hkc-head, .hkc-foot {
+    padding: 1px 0;
+  }
+  .hkc-name {
+    font-size: 0.56rem;
+    letter-spacing: -0.02em;
+  }
+  .hkc-sub,
+  .hkc-x2 {
+    display: none;
+  }
+  .hkc-tile-pair,
+  .hkc-mil-stack {
+    padding: 2px 1px;
+    gap: 1px;
+  }
+  .hkc-domino {
+    width: 16px;
+    height: 32px;
+  }
+  .hkc-domino-sm {
+    width: 14px;
+    height: 28px;
+  }
+  .hkc-supreme-panel {
+    grid-column: 1 / -1 !important;
+    padding: 4px 6px;
+    gap: 2px;
+  }
+  .hkc-supreme-formula {
+    gap: 4px;
+    justify-content: center;
+  }
+  .hkc-sf-tile {
+    font-size: 0.64rem;
+    gap: 3px;
+  }
+  .hkc-sf-tile small {
+    display: none;
+  }
+  .hkc-sf-op {
+    font-size: 0.8rem;
+  }
+  .hkc-sf-title {
+    font-size: 0.72rem;
+  }
+  .hkc-sf-tags {
+    gap: 2px;
+  }
+  .cs-pill {
+    font-size: 0.56rem;
+    padding: 0 4px;
+  }
+  .hkc-quick-facts {
+    display: none;
   }
 
   /* Mobile Slide-Up Chat Drawer (Zero table obstruction when closed!) */
