@@ -1,0 +1,797 @@
+/**
+ * Multiplayer Room Manager, Lobby, Chat/Emotes & Authoritative Tien Gow Round Loop
+ */
+import crypto from 'node:crypto';
+import {
+  createShuffledDeck,
+  sortHand,
+  validateMove,
+  calculateInstantBonus,
+  calculateRoundScore,
+} from '../public/shared/tiengow-rules.js';
+import { chooseAiMove } from './ai.js';
+import { HK_CHARACTERS, HK_CHAR_BY_ID } from '../public/shared/characters.js';
+
+function normalizeAvatarId(id) {
+  if (typeof id === 'string' && HK_CHAR_BY_ID.has(id)) return id;
+  return HK_CHARACTERS[0].id;
+}
+
+const AI_REACTIONS = {
+  supreme: [
+    { emoji: '😱', text: '嘩！山雞飛出嚟啦！至尊無敵！' },
+    { emoji: '🔥', text: '至尊山雞無得打，我躝先！' },
+    { emoji: '🧋', text: '飲啖奶茶壓驚先…竟然係山雞！' },
+  ],
+  quartet: [
+    { emoji: '💀', text: '四大賀…今次要請食菠蘿油啦！' },
+    { emoji: '🤯', text: '咁都俾你湊齊四大，大殺三方！' },
+  ],
+  winRound: [
+    { emoji: '👏', text: '好嘢！結得夠晒鑊氣！' },
+    { emoji: '😤', text: '飲杯凍檸茶，下局再嚟過！' },
+    { emoji: '🧧', text: '多謝老闆派利是！' },
+  ],
+};
+
+function genRoomCode(existing) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (let tries = 0; tries < 50; tries++) {
+    let code = '';
+    for (let i = 0; i < 4; i++) {
+      code += chars[Math.floor(Math.random() * chars.length)];
+    }
+    if (!existing.has(code)) return code;
+  }
+  return crypto.randomBytes(2).toString('hex').toUpperCase();
+}
+
+function sanitizeText(str, maxLen = 140) {
+  if (typeof str !== 'string') return '';
+  return str.replace(/\s+/g, ' ').trim().slice(0, maxLen);
+}
+
+export class RoomManager {
+  constructor() {
+    this.rooms = new Map();       // code -> room
+    this.clients = new Map();     // clientId -> { id, ws, name, avatar, roomCode, seat }
+  }
+
+  registerClient(ws) {
+    const id = crypto.randomUUID();
+    const client = {
+      id,
+      ws,
+      name: '玩家',
+      avatar: HK_CHARACTERS[0].id,
+      roomCode: null,
+      seat: null,
+    };
+    this.clients.set(id, client);
+    this.send(client, {
+      type: 'welcome',
+      clientId: id,
+      lobby: this.getLobbySnapshot(),
+    });
+    return client;
+  }
+
+  unregisterClient(clientId) {
+    const client = this.clients.get(clientId);
+    if (!client) return;
+    if (client.roomCode) {
+      this.leaveRoom(client, true);
+    }
+    this.clients.delete(clientId);
+  }
+
+  send(client, payload) {
+    if (!client?.ws || client.ws.readyState !== 1) return;
+    try {
+      client.ws.send(JSON.stringify(payload));
+    } catch {
+      // ignore closed socket
+    }
+  }
+
+  broadcastLobby() {
+    const lobby = this.getLobbySnapshot();
+    for (const client of this.clients.values()) {
+      if (!client.roomCode) {
+        this.send(client, { type: 'lobby_update', lobby });
+      }
+    }
+  }
+
+  getLobbySnapshot() {
+    const list = [];
+    for (const room of this.rooms.values()) {
+      if (room.isSoloPrivate) continue;
+      const humanCount = room.seats.filter((s) => s && !s.isAi).length;
+      if (humanCount === 0) continue;
+      list.push({
+        code: room.code,
+        title: room.title,
+        phase: room.phase,
+        roundNumber: room.roundNumber,
+        humanCount,
+        maxPlayers: 4,
+        players: room.seats.filter(Boolean).map((s) => ({
+          name: s.name,
+          avatar: s.avatar,
+          isAi: s.isAi,
+        })),
+      });
+    }
+    return list;
+  }
+
+  createRoom(client, { title, isSolo = false } = {}) {
+    if (client.roomCode) {
+      this.leaveRoom(client, false);
+    }
+    const code = genRoomCode(this.rooms);
+    const cleanTitle = sanitizeText(title || `${client.name}嘅天九枱`, 28) || `${client.name}嘅天九枱`;
+
+    const room = {
+      code,
+      title: cleanTitle,
+      isSoloPrivate: Boolean(isSolo),
+      hostClientId: client.id,
+      phase: 'waiting', // 'waiting' | 'playing' | 'round_over'
+      seats: [null, null, null, null],
+      roundNumber: 0,
+      bankerSeat: 0,
+      bankerStreak: 0,
+      scores: [0, 0, 0, 0],
+      // Active round state
+      hands: [[], [], [], []],
+      tricksWon: [0, 0, 0, 0],
+      trickNumber: 0,
+      playSeq: 0,
+      leaderSeat: 0,
+      turnSeat: 0,
+      trickPlays: [],        // [{ seat, tiles, faceUp, combo }]
+      requiredCount: 0,
+      currentWinningCombo: null,
+      currentWinnerSeat: null,
+      trickResolving: false,
+      lastTrickResult: null,
+      lastBonusEvent: null,
+      lastRoundSummary: null,
+      chat: [],
+      timers: new Set(),
+    };
+
+    room.seats[0] = {
+      seat: 0,
+      clientId: client.id,
+      name: client.name,
+      avatar: client.avatar,
+      isAi: false,
+      connected: true,
+    };
+    client.roomCode = code;
+    client.seat = 0;
+
+    this.rooms.set(code, room);
+    this.pushSystemChat(room, `${client.name} 開咗新枱（房號：${code}）`);
+
+    if (isSolo) {
+      this.startMatch(room, client);
+    } else {
+      this.broadcastRoomState(room);
+      this.broadcastLobby();
+    }
+  }
+
+  joinRoom(client, code) {
+    const upper = sanitizeText(code, 8).toUpperCase();
+    const room = this.rooms.get(upper);
+    if (!room || room.isSoloPrivate) {
+      this.send(client, { type: 'error', message: `搵唔到房號「${upper}」，請檢查房號係咪啱。` });
+      return;
+    }
+    if (room.phase !== 'waiting') {
+      this.send(client, { type: 'error', message: '呢張枱已經開打緊，請揀另一張等緊開局嘅枱！' });
+      return;
+    }
+    const emptySeat = room.seats.findIndex((s) => s === null);
+    if (emptySeat === -1) {
+      this.send(client, { type: 'error', message: '呢張枱已經齊四個人啦！' });
+      return;
+    }
+
+    if (client.roomCode) {
+      this.leaveRoom(client, false);
+    }
+
+    room.seats[emptySeat] = {
+      seat: emptySeat,
+      clientId: client.id,
+      name: client.name,
+      avatar: client.avatar,
+      isAi: false,
+      connected: true,
+    };
+    client.roomCode = room.code;
+    client.seat = emptySeat;
+
+    this.pushSystemChat(room, `${client.name} 入咗枱！`);
+    this.broadcastRoomState(room);
+    this.broadcastLobby();
+  }
+
+  quickMatch(client) {
+    // Look for an open waiting room with at least 1 empty seat
+    for (const room of this.rooms.values()) {
+      if (room.isSoloPrivate || room.phase !== 'waiting') continue;
+      if (room.code === client.roomCode) continue;
+      const emptySeat = room.seats.findIndex((s) => s === null);
+      if (emptySeat !== -1) {
+        this.joinRoom(client, room.code);
+        return;
+      }
+    }
+    // None available -> create an open waiting room
+    this.createRoom(client, { title: `${client.name}嘅公開牌枱`, isSolo: false });
+  }
+
+  leaveRoom(client, disconnected = false) {
+    const room = this.rooms.get(client.roomCode);
+    const oldSeat = client.seat;
+    client.roomCode = null;
+    client.seat = null;
+    if (!room) return;
+
+    const occupant = room.seats[oldSeat];
+    if (occupant && occupant.clientId === client.id) {
+      if (room.phase === 'waiting') {
+        room.seats[oldSeat] = null;
+        this.pushSystemChat(room, `${occupant.name} 離開咗牌枱。`);
+      } else {
+        // Convert to AI takeover so live stream / other players never freeze
+        occupant.isAi = true;
+        occupant.clientId = null;
+        occupant.connected = false;
+        if (!occupant.name.includes('(代打)')) {
+          occupant.name = `${occupant.name} (電腦代打)`;
+        }
+        this.pushSystemChat(room, `${occupant.name} ${disconnected ? '斷線' : '離枱'}，已由電腦自動代打。`);
+      }
+    }
+
+    // Check remaining humans
+    const remainingHumans = room.seats.filter((s) => s && !s.isAi);
+    if (remainingHumans.length === 0) {
+      this.clearRoomTimers(room);
+      this.rooms.delete(room.code);
+      this.broadcastLobby();
+      return;
+    }
+
+    // Reassign host if needed
+    if (room.hostClientId === client.id) {
+      room.hostClientId = remainingHumans[0].clientId;
+      this.pushSystemChat(room, `枱主已轉交俾 ${remainingHumans[0].name}。`);
+    }
+
+    this.broadcastRoomState(room);
+    this.broadcastLobby();
+
+    // If it was this disconnected player's turn, trigger AI move
+    if (room.phase === 'playing' && !room.trickResolving && room.turnSeat === oldSeat) {
+      this.scheduleAiTurnIfNeeded(room);
+    }
+  }
+
+  startMatch(room, requester) {
+    if (room.hostClientId !== requester.id) {
+      this.send(requester, { type: 'error', message: '只有枱主可以按開局。' });
+      return;
+    }
+    if (room.phase !== 'waiting') return;
+
+    // Fill empty seats with distinct Hong Kong AI characters
+    const usedAvatars = new Set(room.seats.filter(Boolean).map((s) => s.avatar));
+    const availableChars = HK_CHARACTERS.filter((c) => !usedAvatars.has(c.id));
+    // Shuffle available characters for variety each match
+    for (let i = availableChars.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [availableChars[i], availableChars[j]] = [availableChars[j], availableChars[i]];
+    }
+
+    let aiIdx = 0;
+    for (let s = 0; s < 4; s++) {
+      if (!room.seats[s]) {
+        const ch = availableChars[aiIdx % availableChars.length] || HK_CHARACTERS[s];
+        aiIdx++;
+        room.seats[s] = {
+          seat: s,
+          clientId: null,
+          name: `${ch.name} (電腦)`,
+          avatar: ch.id,
+          isAi: true,
+          connected: true,
+        };
+      }
+    }
+
+    room.roundNumber = 0;
+    room.bankerSeat = Math.floor(Math.random() * 4);
+    room.bankerStreak = 0;
+    room.scores = [0, 0, 0, 0];
+
+    this.startNextRound(room);
+    this.broadcastLobby();
+  }
+
+  startNextRound(room) {
+    this.clearRoomTimers(room);
+    room.roundNumber += 1;
+    room.phase = 'playing';
+    room.tricksWon = [0, 0, 0, 0];
+    room.trickNumber = 1;
+    room.leaderSeat = room.bankerSeat;
+    room.turnSeat = room.bankerSeat;
+    room.trickPlays = [];
+    room.requiredCount = 0;
+    room.currentWinningCombo = null;
+    room.currentWinnerSeat = null;
+    room.trickResolving = false;
+    room.lastTrickResult = null;
+    room.lastBonusEvent = null;
+    room.lastRoundSummary = null;
+
+    const deck = createShuffledDeck();
+    for (let s = 0; s < 4; s++) {
+      room.hands[s] = sortHand(deck.slice(s * 8, s * 8 + 8));
+    }
+
+    const bankerName = room.seats[room.bankerSeat]?.name || `座位 ${room.bankerSeat + 1}`;
+    const mult = room.bankerStreak + 2;
+    const streakLabel = room.bankerStreak === 0 ? `初莊 ×${mult}` : `連莊 ${room.bankerStreak} 次 · ×${mult}`;
+    this.pushSystemChat(room, `🎲 第 ${room.roundNumber} 局開始！莊家：${bankerName}（${streakLabel}），由莊家先出牌！`);
+
+    this.broadcastRoomState(room);
+    this.scheduleAiTurnIfNeeded(room);
+  }
+
+  handlePlay(client, { tileIds, wantFaceUp }) {
+    const room = this.rooms.get(client.roomCode);
+    if (!room || room.phase !== 'playing' || room.trickResolving) return;
+    if (client.seat !== room.turnSeat) {
+      this.send(client, { type: 'error', message: '未到你出牌！' });
+      return;
+    }
+
+    const ok = this.executeMove(room, client.seat, tileIds, Boolean(wantFaceUp), client);
+    if (!ok) return;
+  }
+
+  executeMove(room, seat, tileIds, wantFaceUp, clientForError = null) {
+    const hand = room.hands[seat];
+    const isLead = room.trickPlays.length === 0;
+    const isFinalTrick = !isLead && hand.length === room.requiredCount;
+
+    const check = validateMove({
+      hand,
+      tileIds,
+      isLead,
+      currentWinningCombo: room.currentWinningCombo,
+      requiredCount: room.requiredCount,
+      wantFaceUp,
+      isFinalTrick,
+      playerTricksWon: room.tricksWon[seat],
+    });
+
+    if (!check.ok) {
+      if (clientForError) {
+        this.send(clientForError, { type: 'error', message: check.error });
+      }
+      return false;
+    }
+
+    // Remove played tiles from hand
+    const playedSet = new Set(tileIds);
+    const playedTiles = hand.filter((t) => playedSet.has(t.id));
+    room.hands[seat] = hand.filter((t) => !playedSet.has(t.id));
+
+    const faceUp = check.mode === 'lead' || check.mode === 'beat';
+    room.playSeq += 1;
+    room.trickPlays.push({
+      seq: room.playSeq,
+      seat,
+      tiles: playedTiles,
+      faceUp,
+      combo: faceUp ? check.combo : null,
+      mode: check.mode,
+    });
+
+    if (check.mode === 'lead') {
+      room.requiredCount = playedTiles.length;
+      room.currentWinningCombo = check.combo;
+      room.currentWinnerSeat = seat;
+
+      // Check instant congratulatory bonus (賀尊 / 賀四大)
+      const bonus = calculateInstantBonus({
+        actorSeat: seat,
+        combo: check.combo,
+        bankerSeat: room.bankerSeat,
+        bankerStreak: room.bankerStreak,
+      });
+      if (bonus) {
+        for (let s = 0; s < 4; s++) {
+          room.scores[s] += bonus.deltas[s];
+        }
+        room.lastBonusEvent = {
+          id: Date.now(),
+          actorSeat: seat,
+          actorName: room.seats[seat].name,
+          ...bonus,
+        };
+        this.pushSystemChat(
+          room,
+          `🎉 ${room.seats[seat].name} 打出【${check.combo.label}】${bonus.title}！即時收 +${bonus.deltas[seat]} 分！`
+        );
+        this.triggerAiReaction(room, seat, check.combo.isQuartet ? 'quartet' : 'supreme');
+      }
+    } else if (check.mode === 'beat') {
+      room.currentWinningCombo = check.combo;
+      room.currentWinnerSeat = seat;
+    }
+
+    // Check if trick is complete (all 4 seats played)
+    if (room.trickPlays.length === 4) {
+      const winner = room.currentWinnerSeat;
+      const trickSize = room.requiredCount;
+      room.tricksWon[winner] += trickSize;
+      room.trickResolving = true;
+      room.lastTrickResult = {
+        trickNumber: room.trickNumber,
+        winnerSeat: winner,
+        winnerName: room.seats[winner].name,
+        comboLabel: room.currentWinningCombo.label,
+        tricksGained: trickSize,
+      };
+      this.broadcastRoomState(room);
+
+      const t = setTimeout(() => {
+        room.timers.delete(t);
+        this.finishTrick(room);
+      }, 1500);
+      room.timers.add(t);
+    } else {
+      // Counter-clockwise next seat: 0 -> 1 -> 2 -> 3 -> 0
+      room.turnSeat = (seat + 1) % 4;
+      this.broadcastRoomState(room);
+      this.scheduleAiTurnIfNeeded(room);
+    }
+
+    return true;
+  }
+
+  finishTrick(room) {
+    if (!this.rooms.has(room.code)) return;
+    const winner = room.currentWinnerSeat;
+    const winningCombo = room.currentWinningCombo;
+    room.trickResolving = false;
+
+    // Check if round is over (all hands empty)
+    if (room.hands[0].length === 0) {
+      const summary = calculateRoundScore({
+        tricksWon: room.tricksWon,
+        winnerSeat: winner,
+        bankerSeat: room.bankerSeat,
+        bankerStreak: room.bankerStreak,
+        winningCombo,
+      });
+
+      for (let s = 0; s < 4; s++) {
+        room.scores[s] += summary.deltas[s];
+      }
+
+      room.lastRoundSummary = {
+        roundNumber: room.roundNumber,
+        winningComboLabel: winningCombo.label,
+        ...summary,
+        players: room.seats.map((p, idx) => ({
+          seat: idx,
+          name: p.name,
+          avatar: p.avatar,
+          totalScore: room.scores[idx],
+        })),
+      };
+
+      // Update banker for next round
+      room.bankerSeat = summary.nextBankerSeat;
+      room.bankerStreak = summary.nextBankerStreak;
+      room.phase = 'round_over';
+
+      const winnerName = room.seats[winner].name;
+      const bankerMsg = summary.bankerRetained
+        ? `${winnerName} 連莊（下局 ×${summary.nextBankerStreak + 2}）！`
+        : `${winnerName} 過莊做新莊家！`;
+      this.pushSystemChat(
+        room,
+        `🏆 第 ${room.roundNumber} 局結束！${winnerName} 以【${winningCombo.label}】${summary.closeReason}（本局 ${summary.deltas[winner] >= 0 ? '+' : ''}${summary.deltas[winner]} 分）！${bankerMsg}`
+      );
+      this.triggerAiReaction(room, winner, 'winRound');
+      this.broadcastRoomState(room);
+      return;
+    }
+
+    // Start next trick
+    room.trickNumber += 1;
+    room.leaderSeat = winner;
+    room.turnSeat = winner;
+    room.trickPlays = [];
+    room.requiredCount = 0;
+    room.currentWinningCombo = null;
+    room.currentWinnerSeat = null;
+    room.lastBonusEvent = null;
+
+    this.broadcastRoomState(room);
+    this.scheduleAiTurnIfNeeded(room);
+  }
+
+  scheduleAiTurnIfNeeded(room) {
+    if (room.phase !== 'playing' || room.trickResolving) return;
+    const seat = room.turnSeat;
+    const occupant = room.seats[seat];
+    if (!occupant || !occupant.isAi) return;
+
+    const delay = 850 + Math.floor(Math.random() * 450);
+    const t = setTimeout(() => {
+      room.timers.delete(t);
+      if (!this.rooms.has(room.code) || room.phase !== 'playing' || room.trickResolving || room.turnSeat !== seat) {
+        return;
+      }
+      const hand = room.hands[seat];
+      const isLead = room.trickPlays.length === 0;
+      const isFinalTrick = !isLead && hand.length === room.requiredCount;
+
+      const move = chooseAiMove({
+        hand,
+        isLead,
+        currentWinningCombo: room.currentWinningCombo,
+        requiredCount: room.requiredCount,
+        isFinalTrick,
+        playerTricksWon: room.tricksWon[seat],
+        playsSoFarCount: room.trickPlays.length,
+      });
+
+      this.executeMove(room, seat, move.tileIds, move.wantFaceUp);
+    }, delay);
+    room.timers.add(t);
+  }
+
+  triggerAiReaction(room, excludeSeat, kind) {
+    const aiSeats = room.seats.filter((s) => s && s.isAi && s.seat !== excludeSeat);
+    if (aiSeats.length === 0) return;
+    const picker = aiSeats[Math.floor(Math.random() * aiSeats.length)];
+    const pool = AI_REACTIONS[kind] || [];
+    if (pool.length === 0) return;
+    const line = pool[Math.floor(Math.random() * pool.length)];
+
+    const t = setTimeout(() => {
+      room.timers.delete(t);
+      if (!this.rooms.has(room.code)) return;
+      this.broadcastEmote(room, picker.seat, picker.name, picker.avatar, line.emoji, line.text);
+    }, 650);
+    room.timers.add(t);
+  }
+
+  handleChat(client, text) {
+    const room = this.rooms.get(client.roomCode);
+    if (!room) return;
+    const clean = sanitizeText(text, 160);
+    if (!clean) return;
+    const entry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      kind: 'chat',
+      seat: client.seat,
+      name: client.name,
+      avatar: client.avatar,
+      text: clean,
+      ts: Date.now(),
+    };
+    room.chat.push(entry);
+    if (room.chat.length > 60) room.chat.shift();
+
+    this.broadcastToRoom(room, { type: 'chat_event', entry });
+  }
+
+  handleEmote(client, { emoji, text }) {
+    const room = this.rooms.get(client.roomCode);
+    if (!room) return;
+    const cleanEmoji = sanitizeText(emoji, 8);
+    const cleanText = sanitizeText(text || '', 40);
+    if (!cleanEmoji && !cleanText) return;
+    this.broadcastEmote(room, client.seat, client.name, client.avatar, cleanEmoji, cleanText);
+  }
+
+  broadcastEmote(room, seat, name, avatar, emoji, text) {
+    const entry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      kind: 'emote',
+      seat,
+      name,
+      avatar,
+      emoji,
+      text,
+      ts: Date.now(),
+    };
+    room.chat.push(entry);
+    if (room.chat.length > 60) room.chat.shift();
+    this.broadcastToRoom(room, { type: 'emote_event', entry });
+  }
+
+  pushSystemChat(room, text) {
+    const entry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      kind: 'system',
+      text,
+      ts: Date.now(),
+    };
+    room.chat.push(entry);
+    if (room.chat.length > 60) room.chat.shift();
+    this.broadcastToRoom(room, { type: 'chat_event', entry });
+  }
+
+  broadcastToRoom(room, payload) {
+    for (const s of room.seats) {
+      if (!s || s.isAi || !s.clientId) continue;
+      const client = this.clients.get(s.clientId);
+      if (client) this.send(client, payload);
+    }
+  }
+
+  broadcastRoomState(room) {
+    for (const s of room.seats) {
+      if (!s || s.isAi || !s.clientId) continue;
+      const client = this.clients.get(s.clientId);
+      if (!client) continue;
+
+      const state = {
+        code: room.code,
+        title: room.title,
+        isSoloPrivate: room.isSoloPrivate,
+        isHost: room.hostClientId === client.id,
+        mySeat: s.seat,
+        phase: room.phase,
+        roundNumber: room.roundNumber,
+        bankerSeat: room.bankerSeat,
+        bankerStreak: room.bankerStreak,
+        bankerMult: room.bankerStreak + 2,
+        scores: room.scores,
+        seats: room.seats.map((seatObj, idx) =>
+          seatObj
+            ? {
+                seat: idx,
+                name: seatObj.name,
+                avatar: seatObj.avatar,
+                isAi: seatObj.isAi,
+                handCount: room.hands[idx].length,
+                tricksWon: room.tricksWon[idx],
+                score: room.scores[idx],
+              }
+            : null
+        ),
+        myHand: room.hands[s.seat],
+        trickNumber: room.trickNumber,
+        leaderSeat: room.leaderSeat,
+        turnSeat: room.turnSeat,
+        requiredCount: room.requiredCount,
+        currentWinningCombo: room.currentWinningCombo,
+        currentWinnerSeat: room.currentWinnerSeat,
+        trickResolving: room.trickResolving,
+        trickPlays: room.trickPlays.map((p) => ({
+          seq: p.seq,
+          seat: p.seat,
+          faceUp: p.faceUp,
+          mode: p.mode,
+          combo: p.combo,
+          count: p.tiles.length,
+          // Hide face-down tiles from everyone except the player who discarded them
+          tiles: p.faceUp || p.seat === s.seat ? p.tiles : p.tiles.map(() => ({ hidden: true })),
+        })),
+        lastTrickResult: room.lastTrickResult,
+        lastBonusEvent: room.lastBonusEvent,
+        lastRoundSummary: room.lastRoundSummary,
+        chat: room.chat.slice(-40),
+      };
+
+      this.send(client, { type: 'room_state', state });
+    }
+  }
+
+  clearRoomTimers(room) {
+    for (const t of room.timers) clearTimeout(t);
+    room.timers.clear();
+  }
+
+  handleMessage(client, raw) {
+    let msg;
+    try {
+      msg = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg.type !== 'string') return;
+
+    switch (msg.type) {
+      case 'set_profile': {
+        const name = sanitizeText(msg.name, 16);
+        if (name) client.name = name;
+        if (msg.avatar) client.avatar = normalizeAvatarId(msg.avatar);
+        this.send(client, {
+          type: 'profile_ok',
+          name: client.name,
+          avatar: client.avatar,
+          lobby: this.getLobbySnapshot(),
+        });
+        break;
+      }
+      case 'list_lobby': {
+        this.send(client, { type: 'lobby_update', lobby: this.getLobbySnapshot() });
+        break;
+      }
+      case 'create_room': {
+        if (msg.name) client.name = sanitizeText(msg.name, 16) || client.name;
+        if (msg.avatar) client.avatar = normalizeAvatarId(msg.avatar);
+        this.createRoom(client, { title: msg.title, isSolo: Boolean(msg.isSolo) });
+        break;
+      }
+      case 'join_room': {
+        if (msg.name) client.name = sanitizeText(msg.name, 16) || client.name;
+        if (msg.avatar) client.avatar = normalizeAvatarId(msg.avatar);
+        this.joinRoom(client, msg.code);
+        break;
+      }
+      case 'quick_match': {
+        if (msg.name) client.name = sanitizeText(msg.name, 16) || client.name;
+        if (msg.avatar) client.avatar = normalizeAvatarId(msg.avatar);
+        this.quickMatch(client);
+        break;
+      }
+      case 'leave_room': {
+        this.leaveRoom(client, false);
+        this.send(client, { type: 'left_room', lobby: this.getLobbySnapshot() });
+        break;
+      }
+      case 'start_match': {
+        const room = this.rooms.get(client.roomCode);
+        if (room) this.startMatch(room, client);
+        break;
+      }
+      case 'next_round': {
+        const room = this.rooms.get(client.roomCode);
+        if (!room || room.phase !== 'round_over') return;
+        if (room.hostClientId !== client.id) {
+          this.send(client, { type: 'error', message: '等枱主按開始下一局。' });
+          return;
+        }
+        this.startNextRound(room);
+        break;
+      }
+      case 'play_tiles': {
+        this.handlePlay(client, {
+          tileIds: msg.tileIds,
+          wantFaceUp: msg.wantFaceUp,
+        });
+        break;
+      }
+      case 'chat': {
+        this.handleChat(client, msg.text);
+        break;
+      }
+      case 'emote': {
+        this.handleEmote(client, { emoji: msg.emoji, text: msg.text });
+        break;
+      }
+      default:
+        break;
+    }
+  }
+}
