@@ -238,11 +238,27 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 12px;
+  padding: 3px 10px 3px 5px;
   border-radius: 10px;
-  background: rgba(15, 10, 12, 0.78);
+  background: rgba(15, 10, 12, 0.86);
   border: 1.5px solid rgba(251, 113, 133, 0.65);
   box-shadow: 0 0 14px rgba(225, 29, 72, 0.35), inset 0 0 10px rgba(45, 212, 191, 0.14);
+}
+.topbar-logo-img {
+  height: 30px;
+  width: auto;
+  border-radius: 6px;
+  object-fit: cover;
+  display: block;
+}
+.lobby-logo-img {
+  display: block;
+  margin: 0 auto 6px;
+  width: min(370px, 84vw);
+  height: auto;
+  border-radius: 14px;
+  border: 1.5px solid rgba(234, 185, 73, 0.45);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), 0 0 24px rgba(225, 29, 72, 0.25);
 }
 .neon-mark {
   font-size: 1.25rem;
@@ -624,13 +640,13 @@ body {
   flex: 1 1 280px;
 }
 .selected-char-preview img {
-  width: 74px;
-  height: 74px;
-  border-radius: 50%;
+  width: 78px;
+  height: 78px;
+  border-radius: 12px;
   object-fit: cover;
-  object-position: center 18%;
+  object-position: center;
   border: 2.5px solid var(--gold-bright);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
 }
 .preview-char-meta {
   display: flex;
@@ -651,15 +667,15 @@ body {
   color: var(--text-muted);
 }
 
-/* 10 Hong Kong Character Cards Grid */
+/* 8 Hong Kong Comic Character Cards Grid (4 columns x 2 rows) */
 .character-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 @media (max-width: 780px) {
   .character-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 .char-card {
@@ -667,9 +683,9 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  padding: 8px 6px 9px;
+  padding: 6px;
   border-radius: 13px;
-  border: 1.5px solid rgba(255, 255, 255, 0.13);
+  border: 2px solid rgba(255, 255, 255, 0.14);
   background: #081712;
   color: var(--text-main);
   font-family: inherit;
@@ -678,13 +694,13 @@ body {
 }
 .char-card:hover {
   transform: translateY(-3px);
-  border-color: rgba(232, 190, 90, 0.55);
+  border-color: rgba(232, 190, 90, 0.6);
   background: #0e241c;
 }
 .char-card.active {
   border-color: var(--gold-bright);
-  background: linear-gradient(180deg, rgba(232, 190, 90, 0.22), rgba(14, 36, 28, 0.95));
-  box-shadow: 0 0 0 2px rgba(253, 230, 138, 0.28), 0 8px 20px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(180deg, rgba(232, 190, 90, 0.24), rgba(14, 36, 28, 0.96));
+  box-shadow: 0 0 0 2px rgba(253, 230, 138, 0.3), 0 8px 22px rgba(0, 0, 0, 0.5);
   transform: translateY(-2px);
 }
 .char-card:focus-visible {
@@ -692,17 +708,17 @@ body {
   outline-offset: 2px;
 }
 .char-card-img {
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
+  width: 112px;
+  height: 112px;
+  border-radius: 10px;
   object-fit: cover;
-  object-position: center 18%;
-  border: 2.5px solid rgba(234, 185, 73, 0.55);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+  object-position: center;
+  border: 2px solid rgba(234, 185, 73, 0.5);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.52);
 }
 .char-card.active .char-card-img {
   border-color: var(--gold-bright);
-  box-shadow: 0 0 18px rgba(253, 230, 138, 0.45);
+  box-shadow: 0 0 18px rgba(253, 230, 138, 0.48);
 }
 .char-card-name {
   font-weight: 900;
@@ -715,32 +731,35 @@ body {
   text-align: center;
 }
 
-/* Reusable Illustrated Avatar Images — Big Headshots for Stream Clarity! */
+/* Reusable Comic Portrait Avatars (Rounded Square so vintage frame & plaque stay crisp!) */
 .char-avatar-img {
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
+  width: 78px;
+  height: 78px;
+  border-radius: 11px;
   object-fit: cover;
-  object-position: center 18%;
+  object-position: center;
   border: 2.5px solid rgba(234, 185, 73, 0.78);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
   flex-shrink: 0;
   background: #0a1b14;
 }
 .char-avatar-img.lg-me {
-  width: 58px;
-  height: 58px;
+  width: 62px;
+  height: 62px;
+  border-radius: 10px;
   border-width: 2.5px;
 }
 .char-avatar-img.md {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
+  border-radius: 8px;
   border-width: 2px;
   vertical-align: middle;
 }
 .char-avatar-img.sm {
   width: 26px;
   height: 26px;
+  border-radius: 6px;
   border-width: 1.5px;
   vertical-align: middle;
 }
@@ -2204,71 +2223,74 @@ dialog::backdrop {
     margin-top: 0;
   }
   .lobby-hero {
-    padding: 2px 2px 0;
+    padding: 0;
   }
-  .hk-lantern-row {
-    font-size: 0.7rem;
-    letter-spacing: 0.08em;
-    margin-bottom: 2px;
+  .lobby-logo-img {
+    width: min(230px, 64vw);
+    margin: 0 auto 2px;
+    border-radius: 10px;
   }
-  .lobby-hero h1 {
-    font-size: 1.08rem;
-    margin-bottom: 0;
+  .topbar-logo-img {
+    height: 24px;
   }
   .lobby-subtitle {
     display: none;
   }
   .profile-card {
-    padding: 8px 10px;
-    gap: 8px;
+    padding: 7px 9px;
+    gap: 6px;
     border-radius: 14px;
   }
   .profile-top-row {
-    gap: 8px;
+    gap: 6px;
   }
   .profile-name-field {
     flex: 1 1 120px;
   }
   .profile-name-field input[type="text"] {
-    padding: 6px 9px;
-    font-size: 0.84rem;
+    padding: 5px 8px;
+    font-size: 0.82rem;
   }
   .field-label {
-    font-size: 0.74rem;
+    font-size: 0.72rem;
   }
   .selected-char-preview {
-    padding: 5px 8px;
-    gap: 8px;
-    flex: 1 1 170px;
+    padding: 4px 7px;
+    gap: 7px;
+    flex: 1 1 165px;
   }
   .selected-char-preview img {
     width: 42px;
     height: 42px;
+    border-radius: 8px;
   }
   .preview-char-name {
-    font-size: 0.82rem;
+    font-size: 0.8rem;
   }
   .preview-char-title,
   .preview-char-tagline {
     display: none;
   }
-  /* Compact 5x2 Grid: ALL 10 Hong Kong Characters visible at once with zero scrolling! */
+  /* Compact 4x2 Grid: ALL 8 Hong Kong Comic Characters crisp & visible on one screen! */
   .character-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 5px;
   }
   .char-card {
     flex-direction: column;
     align-items: center;
     text-align: center;
-    padding: 4px 2px 5px;
-    gap: 3px;
-    border-radius: 10px;
+    padding: 3px;
+    gap: 2px;
+    border-radius: 9px;
   }
   .char-card-img {
-    width: 46px;
-    height: 46px;
-    flex-shrink: 0;
+    width: 100%;
+    max-width: 68px;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    border-radius: 7px;
+    border-width: 1.5px;
   }
   .char-card-name {
     font-size: 0.66rem;
@@ -2412,13 +2434,15 @@ dialog::backdrop {
     border-radius: 11px;
   }
   .char-avatar-img {
-    width: 44px;
-    height: 44px;
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
     border-width: 2px;
   }
   .char-avatar-img.lg-me {
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
+    border-radius: 7px;
     border-width: 2px;
   }
   .seat-name {
