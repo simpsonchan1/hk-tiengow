@@ -45,33 +45,34 @@ body {
   flex-direction: column;
   min-height: 100vh;
 }
-/* Lock game viewport height on ALL devices (desktop, tablet, phone) so growing chat NEVER stretches or hides tiles */
-body.in-game {
-  height: 100dvh;
-  max-height: 100dvh;
-  overflow: hidden;
-}
-body.in-game .app-main {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow: hidden;
-}
-body.in-game .game-view {
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-  grid-template-rows: minmax(0, 1fr);
-}
-body.in-game .table-stage {
-  min-height: 0;
-  height: 100%;
-  overflow: hidden;
-}
-body.in-game .felt-table {
-  min-height: 0;
-  height: 100%;
-}
+/* Lock game viewport height ONLY on desktop (>= 1025px) so desktop chat scrolls independently.
+   On phones & tablets (<= 1024px), ALWAYS allow natural vertical scrolling so tiles can NEVER be trapped offscreen! */
 @media (min-width: 1025px) {
+  body.in-game {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+  body.in-game .app-main {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  body.in-game .game-view {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  body.in-game .table-stage {
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+  body.in-game .felt-table {
+    min-height: 0;
+    height: 100%;
+  }
   body.in-game .chat-sidebar {
     min-height: 0;
     height: 100%;
@@ -2221,35 +2222,35 @@ dialog::backdrop {
     font-size: 0.68rem;
   }
 
-  /* Lock Mobile Game Screen cleanly inside real visual viewport with generous iOS Safari top & bottom safe margins! */
+  /* Mobile Game Screen: ALWAYS allow smooth vertical scrolling so tiles can NEVER be hidden or trapped by iOS/Android browser bars! */
   body.in-game {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: var(--app-vh, 100svh);
-    max-height: var(--app-vh, 100svh);
-    overflow: hidden;
-    overscroll-behavior: none;
+    position: static;
+    height: auto;
+    min-height: 100dvh;
+    max-height: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
   body.in-game .app-main {
-    /* visualViewport.height already stops above iOS Safari's bottom bar; add clean balanced safe padding */
-    padding: 8px max(8px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
-    flex: 1 1 0;
-    min-height: 0;
-    overflow: hidden;
+    /* Extra bottom scroll space so you can always scroll your hand comfortably above iOS Safari's bottom toolbar */
+    padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(96px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
+    flex: 0 0 auto;
+    overflow: visible;
   }
   body.in-game .game-view {
     display: flex;
     flex-direction: column;
-    flex: 1 1 0;
+    height: auto;
     min-height: 0;
-    height: 100%;
+    overflow: visible;
     gap: 0;
   }
   body.in-game .table-stage {
-    flex: 1 1 0;
+    flex: 0 0 auto;
+    height: auto;
     min-height: 0;
-    height: 100%;
+    overflow: visible;
   }
 
   /* Mobile Lobby — Compact One-Screen Fit (pick character & start immediately without scrolling!) */
@@ -2418,21 +2419,22 @@ dialog::backdrop {
     font-size: 0.78rem;
   }
 
-  /* Mobile Portrait Felt Table: 3 Opponents Across Top | Full-Width Center Arena | 4x2 Hand Bottom */
+  /* Mobile Portrait Felt Table: Compact natural height (~540px total) + free vertical scroll! */
   .felt-table {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto;
     grid-template-areas:
       "opp-left opp-top opp-right"
       "arena    arena   arena"
       "bottom   bottom  bottom";
     gap: 6px;
-    padding: 8px 7px;
+    padding: 8px 7px 10px;
     border-radius: 16px;
     border-width: 2px;
-    height: 100%;
+    height: auto;
     min-height: 0;
+    overflow: visible;
   }
   .felt-corner {
     width: 15px;
@@ -2453,15 +2455,16 @@ dialog::backdrop {
   .center-arena {
     grid-area: arena;
     align-self: stretch;
-    min-height: 0;
+    min-height: 215px;
     height: auto;
     padding: 6px;
     border-radius: 12px;
-    contain: size;
+    contain: none;
+    overflow: visible;
   }
   .bottom-player-area {
     grid-area: bottom;
-    gap: 4px;
+    gap: 5px;
     width: 100%;
   }
 
@@ -2834,7 +2837,10 @@ dialog::backdrop {
     padding: calc(4px + env(safe-area-inset-top, 0px)) 6px 4px;
   }
   body.in-game .app-main {
-    padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
+    padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(88px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
+  }
+  .center-arena {
+    min-height: 185px;
   }
   .felt-table {
     gap: 4px;
