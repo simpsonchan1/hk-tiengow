@@ -173,8 +173,8 @@ el.cheatSheetBody.innerHTML = renderDockedCheatSheetHtml();
 function syncAudioButtons() {
   el.toggleBgmBtn.setAttribute('aria-pressed', String(sound.bgmEnabled));
   el.toggleBgmBtn.innerHTML = sound.bgmEnabled
-    ? '🎵 <span class="btn-lbl-long">音樂：開</span>'
-    : '🔇 <span class="btn-lbl-long">音樂：關</span>';
+    ? '<span class="audio-glyph" aria-hidden="true">♫</span> <span class="btn-lbl-long">音樂：開</span>'
+    : '<span class="audio-glyph" aria-hidden="true">✕♫</span> <span class="btn-lbl-long">音樂：關</span>';
   el.toggleSoundBtn.setAttribute('aria-pressed', String(sound.sfxEnabled));
   el.toggleSoundBtn.textContent = sound.sfxEnabled ? '🔊 音效' : '🔇 靜音';
 }
@@ -374,6 +374,18 @@ function handleServerMessage(msg) {
 }
 
 // ---------- Lobby Rendering ----------
+// Sync real visible viewport height (fixes iOS Safari floating address & bottom glass bars!)
+function syncViewportHeight() {
+  const h = window.visualViewport?.height || window.innerHeight;
+  if (h && h > 300) {
+    document.documentElement.style.setProperty('--app-vh', `${Math.round(h)}px`);
+  }
+}
+syncViewportHeight();
+window.addEventListener('resize', syncViewportHeight, { passive: true });
+window.visualViewport?.addEventListener('resize', syncViewportHeight, { passive: true });
+window.visualViewport?.addEventListener('scroll', syncViewportHeight, { passive: true });
+
 function showLobbyView() {
   document.body.classList.remove('in-game');
   setMobileChatOpen(false);
@@ -382,6 +394,7 @@ function showLobbyView() {
   el.roomHud.hidden = true;
   el.leaveRoomBtn.hidden = true;
   el.mobileChatToggleBtn.hidden = true;
+  window.scrollTo(0, 0);
 }
 
 function showGameView() {
@@ -391,6 +404,11 @@ function showGameView() {
   el.roomHud.hidden = false;
   el.leaveRoomBtn.hidden = false;
   el.mobileChatToggleBtn.hidden = false;
+  syncViewportHeight();
+  // Always reset scroll to top so opponent cards NEVER tuck under the topbar on iOS Safari!
+  window.scrollTo(0, 0);
+  document.documentElement.scrollTop = 0;
+  document.body.scrollTop = 0;
 }
 
 function renderLobby(rooms) {
