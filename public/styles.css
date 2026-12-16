@@ -308,56 +308,85 @@ body {
   margin-bottom: 6px;
 }
 
-/* ---------- Non-Blocking Docked Cheat Sheet (出貓紙 — Ultra-Compact so Table + Hand stay visible!) ---------- */
-.cheat-sheet-dock {
-  width: 100%;
-  max-width: 1520px;
-  margin: 0 auto;
-  padding: 5px 14px 2px;
+/* ---------- Popup Window Cheat Sheet (<dialog closedby="any"> — Zero Layout Shift!) ---------- */
+.cs-dialog {
+  padding: 0;
+  border: 2px solid var(--gold);
+  border-radius: 18px;
+  background: #081712;
+  color: var(--text-main);
+  width: min(1240px, 95vw);
+  max-height: 88vh;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.78);
+  margin: auto;
 }
-.cheat-sheet-bar {
+.cs-dialog[open] {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+}
+.cs-dialog-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: 88vh;
+  overflow: hidden;
+}
+.cs-dialog-header {
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 4px 12px;
-  border-radius: 12px 12px 0 0;
+  gap: 10px;
+  padding: 12px 14px;
   background: linear-gradient(90deg, #172e24, #1e1a12);
-  border: 1.5px solid var(--gold);
   border-bottom: 1px solid var(--gold-dim);
+  flex-shrink: 0;
 }
-.cheat-sheet-title-wrap {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+.cs-dialog-title-wrap {
+  min-width: 0;
 }
-.cheat-sheet-heading {
+.cs-dialog-title {
+  margin: 0;
+  font-size: 1.08rem;
   font-weight: 900;
-  font-size: 0.84rem;
   color: var(--gold-bright);
 }
-.cheat-sheet-tip {
-  font-size: 0.72rem;
+.cs-dialog-sub {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
   color: #99f6e4;
 }
-.cheat-sheet-bar-actions {
+.cs-dialog-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  flex-shrink: 0;
 }
-.cheat-sheet-bar-actions .btn-sm {
-  padding: 3px 9px;
-  font-size: 0.76rem;
+.cs-close-x {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(253, 230, 138, 0.55);
+  background: rgba(185, 28, 28, 0.32);
+  color: #fff;
+  font-size: 1.15rem;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, transform 0.12s ease;
 }
-.cheat-sheet-body {
-  padding: 6px 8px;
-  border-radius: 0 0 12px 12px;
-  background: rgba(8, 22, 17, 0.97);
-  border: 1.5px solid var(--gold);
-  border-top: none;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+.cs-close-x:hover {
+  background: rgba(220, 38, 38, 0.65);
+  transform: scale(1.06);
+}
+.cs-close-x:focus-visible {
+  outline: 2.5px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+.cs-dialog-body {
+  padding: 12px 14px 16px;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Classic Hong Kong 2-Band Cheat Sheet (matches uploaded reference chart!) */
@@ -2165,10 +2194,10 @@ dialog::backdrop {
     display: inline;
   }
 
-  /* Compact Single-Row Topbar (normal flow in-game so opponents can NEVER tuck underneath!) */
+  /* Compact Single-Row Topbar (NO safe-area padding on mobile) */
   .topbar {
     position: relative;
-    padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 6px;
+    padding: 6px 8px;
     gap: 5px;
     flex-wrap: nowrap;
     flex: 0 0 auto;
@@ -2222,7 +2251,7 @@ dialog::backdrop {
     font-size: 0.68rem;
   }
 
-  /* Mobile Game Screen: ALWAYS allow smooth vertical scrolling so tiles can NEVER be hidden or trapped by iOS/Android browser bars! */
+  /* Mobile Game Screen: Natural vertical scroll, NO artificial bottom safe-area buffer */
   body.in-game {
     position: static;
     height: auto;
@@ -2233,8 +2262,7 @@ dialog::backdrop {
     -webkit-overflow-scrolling: touch;
   }
   body.in-game .app-main {
-    /* Extra bottom scroll space so you can always scroll your hand comfortably above iOS Safari's bottom toolbar */
-    padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(96px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
+    padding: 6px;
     flex: 0 0 auto;
     overflow: visible;
   }
@@ -2658,28 +2686,33 @@ dialog::backdrop {
     padding: 5px 4px;
   }
 
-  /* Mobile Docked Cheat Sheet — ZERO horizontal/vertical scroll! Fits completely inside 390px! */
-  .cheat-sheet-dock {
-    padding: 3px 6px 2px;
+  /* Mobile Popup Cheat Sheet Window (zero layout shift on game table, top-right ✕ close) */
+  .cs-dialog {
+    width: 96vw;
+    max-height: 86vh;
+    border-radius: 14px;
   }
-  .cheat-sheet-bar {
-    padding: 3px 8px;
+  .cs-dialog-header {
+    padding: 9px 10px;
   }
-  .cheat-sheet-heading {
-    font-size: 0.72rem;
+  .cs-dialog-title {
+    font-size: 0.94rem;
   }
-  .cheat-sheet-bar-actions #downloadChartBtn {
-    display: none;
+  .cs-dialog-sub {
+    font-size: 0.68rem;
   }
-  .cheat-sheet-body {
-    max-height: none;
-    overflow: hidden;
-    padding: 4px 5px;
+  .cs-close-x {
+    width: 32px;
+    height: 32px;
+    font-size: 1rem;
+  }
+  .cs-dialog-body {
+    padding: 8px 6px 10px;
   }
   .hkc-board {
     min-width: 0;
     width: 100%;
-    gap: 4px;
+    gap: 6px;
   }
   .hkc-band {
     grid-template-columns: 1fr;
@@ -2702,7 +2735,7 @@ dialog::backdrop {
     gap: 1px;
   }
   .hkc-head, .hkc-foot {
-    padding: 1px 0;
+    padding: 2px 0;
   }
   .hkc-name {
     font-size: 0.56rem;
@@ -2714,48 +2747,49 @@ dialog::backdrop {
   }
   .hkc-tile-pair,
   .hkc-mil-stack {
-    padding: 2px 1px;
+    padding: 3px 1px;
     gap: 1px;
   }
   .hkc-domino {
-    width: 16px;
-    height: 32px;
+    width: 18px;
+    height: 36px;
   }
   .hkc-domino-sm {
-    width: 14px;
-    height: 28px;
+    width: 15px;
+    height: 30px;
   }
   .hkc-supreme-panel {
     grid-column: 1 / -1 !important;
-    padding: 4px 6px;
-    gap: 2px;
+    padding: 6px 8px;
+    gap: 4px;
   }
   .hkc-supreme-formula {
-    gap: 4px;
+    gap: 5px;
     justify-content: center;
   }
   .hkc-sf-tile {
-    font-size: 0.64rem;
+    font-size: 0.68rem;
     gap: 3px;
   }
   .hkc-sf-tile small {
     display: none;
   }
   .hkc-sf-op {
-    font-size: 0.8rem;
+    font-size: 0.85rem;
   }
   .hkc-sf-title {
-    font-size: 0.72rem;
+    font-size: 0.78rem;
   }
   .hkc-sf-tags {
-    gap: 2px;
+    gap: 3px;
   }
   .cs-pill {
-    font-size: 0.56rem;
-    padding: 0 4px;
+    font-size: 0.6rem;
+    padding: 1px 5px;
   }
   .hkc-quick-facts {
-    display: none;
+    display: flex;
+    font-size: 0.64rem;
   }
 
   /* Mobile Slide-Up Chat Drawer (Zero table obstruction when closed!) */
@@ -2788,7 +2822,7 @@ dialog::backdrop {
     font-size: 0.96rem;
   }
   .chat-form {
-    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 10px;
   }
 }
 
@@ -2834,10 +2868,10 @@ dialog::backdrop {
    ========================================================================== */
 @media (max-width: 820px) and (max-height: 740px) {
   .topbar {
-    padding: calc(4px + env(safe-area-inset-top, 0px)) 6px 4px;
+    padding: 4px 6px;
   }
   body.in-game .app-main {
-    padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(88px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
+    padding: 6px;
   }
   .center-arena {
     min-height: 185px;

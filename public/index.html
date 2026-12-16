@@ -2,9 +2,7 @@
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#06130f">
   <title>天九 SKY-9 ONLINE · 香港懷舊雀館實況版</title>
   <link rel="stylesheet" href="/styles.css">
@@ -32,7 +30,7 @@
     </div>
 
     <div class="topbar-actions">
-      <button id="toggleCheatSheetBtn" type="button" class="btn btn-gold" aria-pressed="false" aria-controls="cheatSheetDock">
+      <button id="toggleCheatSheetBtn" type="button" class="btn btn-gold" aria-controls="cheatSheetDialog">
         📖 <span class="btn-lbl-long">出貓紙</span><span class="btn-lbl-short">貓紙</span> <kbd class="kbd-hint">H</kbd>
       </button>
       <button id="mobileChatToggleBtn" type="button" class="btn btn-emerald mobile-only" aria-expanded="false" aria-controls="chatSidebar" hidden>
@@ -52,21 +50,6 @@
       </button>
     </div>
   </header>
-
-  <!-- Non-Blocking Docked Cheat Sheet (出貓紙 — toggles ON/OFF permanently without covering any tiles!) -->
-  <section id="cheatSheetDock" class="cheat-sheet-dock" aria-label="天九出貓紙對照圖" hidden>
-    <div class="cheat-sheet-bar">
-      <div class="cheat-sheet-title-wrap">
-        <span class="cheat-sheet-heading">📖 天九出貓紙（長期顯示・唔會遮住啲牌）</span>
-        <span class="cheat-sheet-tip">文子擺上面・武子擺下面｜左邊四大（天對九・地對八・人對七・鵝對五）｜右邊其餘文子＋至尊山雞</span>
-      </div>
-      <div class="cheat-sheet-bar-actions">
-        <button id="downloadChartBtn" type="button" class="btn btn-gold-soft btn-sm">⬇️ 下載出貓紙 (OBS)</button>
-        <button id="closeCheatSheetBtn" type="button" class="btn btn-secondary btn-sm">✕ 收起出貓紙</button>
-      </div>
-    </div>
-    <div id="cheatSheetBody" class="cheat-sheet-body"></div>
-  </section>
 
   <!-- Main Area -->
   <main class="app-main">
@@ -304,6 +287,25 @@
 
   <!-- Toast Notification -->
   <div id="errorToast" class="error-toast" role="alert" hidden></div>
+
+  <!-- Native Modal Popup Window: 天九出貓紙 (zero layout shift on underlying table, top-right ✕ close) -->
+  <dialog id="cheatSheetDialog" class="cs-dialog" closedby="any" aria-labelledby="cheatSheetTitle">
+    <div class="cs-dialog-shell">
+      <div class="cs-dialog-header">
+        <div class="cs-dialog-title-wrap">
+          <h1 id="cheatSheetTitle" class="cs-dialog-title">📖 天九出貓紙對照圖</h1>
+          <p class="cs-dialog-sub">文子擺上面（黃）・武子擺下面（藍紫）｜大頭六 ＋ 山雞 ＝ 至尊</p>
+        </div>
+        <div class="cs-dialog-actions">
+          <button id="downloadChartBtn" type="button" class="btn btn-gold-soft btn-sm hide-mobile-xs">⬇️ 下載 (OBS)</button>
+          <form method="dialog">
+            <button id="closeCheatSheetBtn" type="submit" class="cs-close-x" aria-label="關閉出貓紙" autofocus>✕</button>
+          </form>
+        </div>
+      </div>
+      <div id="cheatSheetBody" class="cs-dialog-body"></div>
+    </div>
+  </dialog>
 
   <script type="module" src="/js/app.js"></script>
 </body>
