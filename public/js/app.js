@@ -24,7 +24,7 @@ const el = {
 
   toggleCheatSheetBtn: document.getElementById('toggleCheatSheetBtn'),
   closeCheatSheetBtn: document.getElementById('closeCheatSheetBtn'),
-  cheatSheetDock: document.getElementById('cheatSheetDock'),
+  cheatSheetDialog: document.getElementById('cheatSheetDialog'),
   cheatSheetBody: document.getElementById('cheatSheetBody'),
   downloadChartBtn: document.getElementById('downloadChartBtn'),
 
@@ -110,7 +110,6 @@ let reconnectTimer = null;
 let roomState = null;
 let selectedTileIds = new Set();
 let showTileNames = true;
-let cheatSheetOpen = false;
 let mobileChatOpen = false;
 let unreadChatCount = 0;
 let toastTimer = null;
@@ -166,8 +165,25 @@ function renderCharacterPicker() {
 
 renderCharacterPicker();
 
-// Render non-blocking Docked Cheat Sheet once
+// Render Popup Cheat Sheet once
 el.cheatSheetBody.innerHTML = renderDockedCheatSheetHtml();
+
+// Safari light-dismiss fallback for <dialog closedby="any"> (Modern Web Guidance)
+if (!('closedBy' in HTMLDialogElement.prototype) && el.cheatSheetDialog) {
+  const outside = (e, dialog) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  let pressedOutside = false;
+  el.cheatSheetDialog.addEventListener('pointerdown', (e) => {
+    pressedOutside = outside(e, el.cheatSheetDialog);
+  });
+  el.cheatSheetDialog.addEventListener('pointerup', (e) => {
+    if (pressedOutside && outside(e, el.cheatSheetDialog)) {
+      el.cheatSheetDialog.close();
+    }
+  });
+}
 
 // Audio auto-unlock on first user gesture + button sync
 function syncAudioButtons() {
@@ -181,13 +197,16 @@ function syncAudioButtons() {
 sound.bindAutoUnlock(syncAudioButtons);
 syncAudioButtons();
 
-function setCheatSheetOpen(flag) {
-  cheatSheetOpen = Boolean(flag);
-  el.cheatSheetDock.hidden = !cheatSheetOpen;
-  el.toggleCheatSheetBtn.setAttribute('aria-pressed', String(cheatSheetOpen));
-  el.toggleCheatSheetBtn.innerHTML = cheatSheetOpen
-    ? '📖 <span class="btn-lbl-long">出貓紙：開</span><span class="btn-lbl-short">收貓紙</span> <kbd class="kbd-hint">H</kbd>'
-    : '📖 <span class="btn-lbl-long">出貓紙</span><span class="btn-lbl-short">貓紙</span> <kbd class="kbd-hint">H</kbd>';
+function openCheatSheet() {
+  if (el.cheatSheetDialog && !el.cheatSheetDialog.open) {
+    el.cheatSheetDialog.showModal();
+  }
+}
+
+function toggleCheatSheet() {
+  if (!el.cheatSheetDialog) return;
+  if (el.cheatSheetDialog.open) el.cheatSheetDialog.close();
+  else el.cheatSheetDialog.showModal();
 }
 
 function setMobileChatOpen(flag) {
@@ -981,11 +1000,10 @@ function copyInviteLink() {
 }
 
 // ---------- Event Listeners ----------
-el.toggleCheatSheetBtn.addEventListener('click', () => setCheatSheetOpen(!cheatSheetOpen));
-el.closeCheatSheetBtn.addEventListener('click', () => setCheatSheetOpen(false));
+el.toggleCheatSheetBtn.addEventListener('click', toggleCheatSheet);
 el.sidebarRefBtn.addEventListener('click', () => {
   setMobileChatOpen(false);
-  setCheatSheetOpen(!cheatSheetOpen);
+  openCheatSheet();
 });
 el.mobileChatToggleBtn.addEventListener('click', () => setMobileChatOpen(!mobileChatOpen));
 el.closeMobileChatBtn.addEventListener('click', () => setMobileChatOpen(false));
@@ -996,7 +1014,7 @@ document.addEventListener('keydown', (e) => {
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
   if (e.key === 'h' || e.key === 'H' || e.key === '?') {
     e.preventDefault();
-    setCheatSheetOpen(!cheatSheetOpen);
+    toggleCheatSheet();
   }
 });
 
