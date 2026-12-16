@@ -1121,10 +1121,10 @@ input[type="text"] {
   to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
 }
 
-/* Center Arena & Trick Board */
+/* Center Arena & Trick Board — NEVER use height:100% here (prevents Safari WebKit grid row inflation!) */
 .center-arena {
   position: relative;
-  height: 100%;
+  align-self: stretch;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -1135,6 +1135,7 @@ input[type="text"] {
   border: 1px dashed rgba(232, 190, 90, 0.22);
   padding: 8px;
   overflow: hidden;
+  contain: size;
 }
 .trick-status-banner {
   position: absolute;
@@ -1175,7 +1176,7 @@ input[type="text"] {
 
 .trick-board {
   width: 100%;
-  height: 100%;
+  flex: 1 1 0;
   min-height: 0;
   display: grid;
   grid-template-areas:
@@ -2231,8 +2232,8 @@ dialog::backdrop {
     overscroll-behavior: none;
   }
   body.in-game .app-main {
-    /* Generous top (10px) and bottom (74px + safe-area) buffer so iPhone Dynamic Island & floating Safari bottom glass toolbar NEVER cover opponents or hand tiles! */
-    padding: 10px max(8px, env(safe-area-inset-right, 0px)) calc(74px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+    /* visualViewport.height already stops above iOS Safari's bottom bar; add clean balanced safe padding */
+    padding: 8px max(8px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
     flex: 1 1 0;
     min-height: 0;
     overflow: hidden;
@@ -2451,14 +2452,16 @@ dialog::backdrop {
   .seat-right  { grid-area: opp-right; }
   .center-arena {
     grid-area: arena;
+    align-self: stretch;
     min-height: 0;
-    height: 100%;
+    height: auto;
     padding: 6px;
     border-radius: 12px;
+    contain: size;
   }
   .bottom-player-area {
     grid-area: bottom;
-    gap: 5px;
+    gap: 4px;
     width: 100%;
   }
 
@@ -2831,7 +2834,7 @@ dialog::backdrop {
     padding: calc(4px + env(safe-area-inset-top, 0px)) 6px 4px;
   }
   body.in-game .app-main {
-    padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(34px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
+    padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
   }
   .felt-table {
     gap: 4px;
