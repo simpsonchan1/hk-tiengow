@@ -59,8 +59,10 @@ export class RoomManager {
 
   registerClient(ws) {
     const id = crypto.randomUUID();
+    const token = crypto.randomUUID();
     const client = {
       id,
+      token,
       ws,
       name: '玩家',
       avatar: HK_CHARACTERS[0].id,
@@ -71,6 +73,7 @@ export class RoomManager {
     this.send(client, {
       type: 'welcome',
       clientId: id,
+      reconnectToken: token,
       lobby: this.getLobbySnapshot(),
     });
     return client;
@@ -166,10 +169,12 @@ export class RoomManager {
     room.seats[0] = {
       seat: 0,
       clientId: client.id,
+      reconnectToken: client.token,
       name: client.name,
       avatar: client.avatar,
       isAi: false,
       connected: true,
+      disconnectTimer: null,
     };
     client.roomCode = code;
     client.seat = 0;
@@ -209,10 +214,12 @@ export class RoomManager {
     room.seats[emptySeat] = {
       seat: emptySeat,
       clientId: client.id,
+      reconnectToken: client.token,
       name: client.name,
       avatar: client.avatar,
       isAi: false,
       connected: true,
+      disconnectTimer: null,
     };
     client.roomCode = room.code;
     client.seat = emptySeat;
@@ -237,6 +244,45 @@ export class RoomManager {
     this.createRoom(client, { title: `${client.name}嘅公開牌枱`, isSolo: false });
   }
 
+  reconnectRoom(client, { code, token }) {
+    const upper = sanitizeText(code, 8).toUpperCase();
+    const room = this.rooms.get(upper);
+    if (!room || !token) {
+      this.send(client, { type: 'reconnect_failed', lobby: this.getLobbySnapshot() });
+      return;
+    }
+
+    const seatIdx = room.seats.findIndex((s) => s && s.reconnectToken === token);
+    if (seatIdx === -1) {
+      this.send(client, { type: 'reconnect_failed', lobby: this.getLobbySnapshot() });
+      return;
+    }
+
+    const seatObj = room.seats[seatIdx];
+    if (seatObj.disconnectTimer) {
+      clearTimeout(seatObj.disconnectTimer);
+      room.timers.delete(seatObj.disconnectTimer);
+      seatObj.disconnectTimer = null;
+    }
+
+    // Reclaim seat even if AI temporarily took over
+    const wasHost = room.hostClientId === seatObj.clientId;
+    seatObj.clientId = client.id;
+    seatObj.isAi = false;
+    seatObj.connected = true;
+    seatObj.name = seatObj.name.replace(/ \(電腦代打\)$/, '');
+    if (wasHost) room.hostClientId = client.id;
+
+    client.roomCode = room.code;
+    client.seat = seatIdx;
+    client.token = token;
+    client.name = seatObj.name;
+    client.avatar = seatObj.avatar;
+
+    this.pushSystemChat(room, `🔄 ${seatObj.name} 已重新連線返嚟牌枱！`);
+    this.broadcastRoomState(room);
+  }
+
   leaveRoom(client, disconnected = false) {
     const room = this.rooms.get(client.roomCode);
     const oldSeat = client.seat;
@@ -247,42 +293,86 @@ export class RoomManager {
     const occupant = room.seats[oldSeat];
     if (occupant && occupant.clientId === client.id) {
       if (room.phase === 'waiting') {
+        if (disconnected) {
+          occupant.connected = false;
+          // 25s grace period for accidental mobile refresh/drop in waiting room
+          const grace = setTimeout(() => {
+            room.timers.delete(grace);
+            occupant.disconnectTimer = null;
+            if (!this.rooms.has(room.code) || occupant.connected) return;
+            if (room.phase === 'waiting' && room.seats[oldSeat] === occupant) {
+              room.seats[oldSeat] = null;
+              this.pushSystemChat(room, `${occupant.name} 連線逾時離開咗牌枱。`);
+              this.finalizeEmptyOrHost(room, client.id);
+            }
+          }, 25000);
+          occupant.disconnectTimer = grace;
+          room.timers.add(grace);
+          this.broadcastRoomState(room);
+          return;
+        }
         room.seats[oldSeat] = null;
         this.pushSystemChat(room, `${occupant.name} 離開咗牌枱。`);
+      } else if (disconnected) {
+        // Active game disconnect: give 30s grace period before AI takeover so phone backgrounding doesn't kick player!
+        occupant.connected = false;
+        this.pushSystemChat(room, `⚠️ ${occupant.name} 暫時斷線，等待 30 秒重新連線...`);
+        const grace = setTimeout(() => {
+          room.timers.delete(grace);
+          occupant.disconnectTimer = null;
+          if (!this.rooms.has(room.code) || occupant.connected) return;
+          occupant.isAi = true;
+          if (!occupant.name.includes('(電腦代打)')) {
+            occupant.name = `${occupant.name} (電腦代打)`;
+          }
+          this.pushSystemChat(room, `${occupant.name} 未能重連，已由電腦自動代打（隨時可重連拎返位）。`);
+          this.finalizeEmptyOrHost(room, client.id);
+          if (room.phase === 'playing' && !room.trickResolving && room.turnSeat === oldSeat) {
+            this.scheduleAiTurnIfNeeded(room);
+          }
+        }, 30000);
+        occupant.disconnectTimer = grace;
+        room.timers.add(grace);
+        this.broadcastRoomState(room);
+        return;
       } else {
-        // Convert to AI takeover so live stream / other players never freeze
+        // Voluntary leave mid-game -> immediate AI takeover
         occupant.isAi = true;
         occupant.clientId = null;
+        occupant.reconnectToken = null;
         occupant.connected = false;
-        if (!occupant.name.includes('(代打)')) {
+        if (!occupant.name.includes('(電腦代打)')) {
           occupant.name = `${occupant.name} (電腦代打)`;
         }
-        this.pushSystemChat(room, `${occupant.name} ${disconnected ? '斷線' : '離枱'}，已由電腦自動代打。`);
+        this.pushSystemChat(room, `${occupant.name} 離枱，已由電腦自動代打。`);
       }
     }
 
-    // Check remaining humans
-    const remainingHumans = room.seats.filter((s) => s && !s.isAi);
-    if (remainingHumans.length === 0) {
+    this.finalizeEmptyOrHost(room, client.id);
+
+    // If it was this player's turn, trigger AI move
+    if (room.phase === 'playing' && !room.trickResolving && room.turnSeat === oldSeat) {
+      this.scheduleAiTurnIfNeeded(room);
+    }
+  }
+
+  finalizeEmptyOrHost(room, departedClientId) {
+    const remainingHumans = room.seats.filter((s) => s && !s.isAi && s.connected);
+    const anyRecoverable = room.seats.filter((s) => s && !s.isAi);
+    if (remainingHumans.length === 0 && anyRecoverable.length === 0) {
       this.clearRoomTimers(room);
       this.rooms.delete(room.code);
       this.broadcastLobby();
       return;
     }
 
-    // Reassign host if needed
-    if (room.hostClientId === client.id) {
+    if (room.hostClientId === departedClientId && remainingHumans.length > 0) {
       room.hostClientId = remainingHumans[0].clientId;
       this.pushSystemChat(room, `枱主已轉交俾 ${remainingHumans[0].name}。`);
     }
 
     this.broadcastRoomState(room);
     this.broadcastLobby();
-
-    // If it was this disconnected player's turn, trigger AI move
-    if (room.phase === 'playing' && !room.trickResolving && room.turnSeat === oldSeat) {
-      this.scheduleAiTurnIfNeeded(room);
-    }
   }
 
   startMatch(room, requester) {
@@ -359,14 +449,24 @@ export class RoomManager {
 
   handlePlay(client, { tileIds, wantFaceUp }) {
     const room = this.rooms.get(client.roomCode);
-    if (!room || room.phase !== 'playing' || room.trickResolving) return;
+    if (!room) {
+      this.send(client, { type: 'error', message: '牌枱連線已失效，請重新整理或重入牌枱。' });
+      return;
+    }
+    if (room.phase !== 'playing') {
+      this.send(client, { type: 'error', message: '現時未喺出牌階段。' });
+      return;
+    }
+    if (room.trickResolving) {
+      this.send(client, { type: 'error', message: '正結算呢棟牌，請等 1 秒！' });
+      return;
+    }
     if (client.seat !== room.turnSeat) {
       this.send(client, { type: 'error', message: '未到你出牌！' });
       return;
     }
 
-    const ok = this.executeMove(room, client.seat, tileIds, Boolean(wantFaceUp), client);
-    if (!ok) return;
+    this.executeMove(room, client.seat, tileIds, Boolean(wantFaceUp), client);
   }
 
   executeMove(room, seat, tileIds, wantFaceUp, clientForError = null) {
@@ -561,7 +661,15 @@ export class RoomManager {
         playsSoFarCount: room.trickPlays.length,
       });
 
-      this.executeMove(room, seat, move.tileIds, move.wantFaceUp);
+      const ok = this.executeMove(room, seat, move.tileIds, move.wantFaceUp);
+      // Failsafe: never allow an AI turn to stall the table
+      if (!ok && hand.length > 0) {
+        if (isLead) {
+          this.executeMove(room, seat, [hand[0].id], true);
+        } else {
+          this.executeMove(room, seat, hand.slice(0, room.requiredCount).map((t) => t.id), false);
+        }
+      }
     }, delay);
     room.timers.add(t);
   }
@@ -721,6 +829,14 @@ export class RoomManager {
     if (!msg || typeof msg.type !== 'string') return;
 
     switch (msg.type) {
+      case 'ping': {
+        this.send(client, { type: 'pong', ts: msg.ts || Date.now() });
+        break;
+      }
+      case 'reconnect_room': {
+        this.reconnectRoom(client, { code: msg.code, token: msg.token });
+        break;
+      }
       case 'set_profile': {
         const name = sanitizeText(msg.name, 16);
         if (name) client.name = name;

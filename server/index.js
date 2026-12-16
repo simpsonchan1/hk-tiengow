@@ -64,9 +64,15 @@ const server = http.createServer(async (req, res) => {
 const wss = new WebSocketServer({ server });
 
 wss.on('connection', (ws) => {
+  ws.isAlive = true;
+  ws.on('pong', () => {
+    ws.isAlive = true;
+  });
+
   const client = roomManager.registerClient(ws);
 
   ws.on('message', (data) => {
+    ws.isAlive = true;
     roomManager.handleMessage(client, data.toString('utf8'));
   });
 
@@ -77,6 +83,26 @@ wss.on('connection', (ws) => {
   ws.on('error', () => {
     roomManager.unregisterClient(client.id);
   });
+});
+
+// Keep WebSocket connections alive across Render / mobile proxies (25s ping)
+const heartbeatInterval = setInterval(() => {
+  for (const ws of wss.clients) {
+    if (ws.isAlive === false) {
+      ws.terminate();
+      continue;
+    }
+    ws.isAlive = false;
+    try {
+      ws.ping();
+    } catch {
+      // ignore
+    }
+  }
+}, 25000);
+
+wss.on('close', () => {
+  clearInterval(heartbeatInterval);
 });
 
 function getLocalLanIp() {
