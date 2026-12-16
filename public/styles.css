@@ -189,8 +189,14 @@ body.in-game .felt-table {
   border-color: rgba(255, 255, 255, 0.14);
 }
 .btn-ghost[aria-pressed="true"] {
-  background: rgba(232, 190, 90, 0.18);
+  background: rgba(232, 190, 90, 0.22);
   border-color: var(--gold);
+  color: var(--gold-bright);
+}
+.audio-glyph {
+  font-weight: 900;
+  font-size: 1rem;
+  line-height: 1;
   color: var(--gold-bright);
 }
 .btn-danger-soft {
@@ -2157,11 +2163,13 @@ dialog::backdrop {
     display: inline;
   }
 
-  /* Compact Single-Row Topbar */
+  /* Compact Single-Row Topbar (normal flow in-game so opponents can NEVER tuck underneath!) */
   .topbar {
-    padding: 6px 8px;
+    position: relative;
+    padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 6px;
     gap: 5px;
     flex-wrap: nowrap;
+    flex: 0 0 auto;
   }
   .hk-neon-sign {
     padding: 3px 8px;
@@ -2182,7 +2190,7 @@ dialog::backdrop {
     border-radius: 8px;
     white-space: nowrap;
   }
-  /* When in-game on mobile, keep Room Code + Actions on ONE ultra-clean 44px bar */
+  /* When in-game on mobile, keep Room Code + Actions on ONE ultra-clean bar with safe top buffer */
   body.in-game .topbar-brand {
     display: none;
   }
@@ -2212,14 +2220,19 @@ dialog::backdrop {
     font-size: 0.68rem;
   }
 
-  /* Lock Mobile Game Screen to 100dvh — ZERO page scroll! */
+  /* Lock Mobile Game Screen cleanly inside real visual viewport with generous iOS Safari top & bottom safe margins! */
   body.in-game {
-    height: 100dvh;
-    max-height: 100dvh;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: var(--app-vh, 100svh);
+    max-height: var(--app-vh, 100svh);
     overflow: hidden;
+    overscroll-behavior: none;
   }
   body.in-game .app-main {
-    padding: 5px 6px 6px;
+    /* Generous top (10px) and bottom (74px + safe-area) buffer so iPhone Dynamic Island & floating Safari bottom glass toolbar NEVER cover opponents or hand tiles! */
+    padding: 10px max(8px, env(safe-area-inset-right, 0px)) calc(74px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
     flex: 1 1 0;
     min-height: 0;
     overflow: hidden;
@@ -2815,7 +2828,10 @@ dialog::backdrop {
    ========================================================================== */
 @media (max-width: 820px) and (max-height: 740px) {
   .topbar {
-    padding: 4px 6px;
+    padding: calc(4px + env(safe-area-inset-top, 0px)) 6px 4px;
+  }
+  body.in-game .app-main {
+    padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(34px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
   }
   .felt-table {
     gap: 4px;
