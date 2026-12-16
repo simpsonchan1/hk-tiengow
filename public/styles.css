@@ -2262,20 +2262,25 @@ dialog::backdrop {
     -webkit-overflow-scrolling: touch;
   }
   body.in-game .app-main {
-    padding: 6px;
-    flex: 0 0 auto;
+    padding: 4px;
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
     overflow: visible;
   }
   body.in-game .game-view {
     display: flex;
     flex-direction: column;
+    flex: 1 0 auto;
     height: auto;
     min-height: 0;
     overflow: visible;
     gap: 0;
   }
   body.in-game .table-stage {
-    flex: 0 0 auto;
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
     height: auto;
     min-height: 0;
     overflow: visible;
@@ -2447,21 +2452,22 @@ dialog::backdrop {
     font-size: 0.78rem;
   }
 
-  /* Mobile Portrait Felt Table: Compact natural height (~540px total) + free vertical scroll! */
+  /* Mobile Portrait Felt Table: Adapts to phone screen height (minimal dark background) + free vertical scroll! */
   .felt-table {
+    flex: 1 0 auto;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: auto auto auto;
+    grid-template-rows: auto 1fr auto;
     grid-template-areas:
       "opp-left opp-top opp-right"
       "arena    arena   arena"
       "bottom   bottom  bottom";
     gap: 6px;
-    padding: 8px 7px 10px;
-    border-radius: 16px;
+    padding: 8px 6px 10px;
+    border-radius: 14px;
     border-width: 2px;
+    min-height: calc(100svh - 50px);
     height: auto;
-    min-height: 0;
     overflow: visible;
   }
   .felt-corner {
@@ -2483,7 +2489,7 @@ dialog::backdrop {
   .center-arena {
     grid-area: arena;
     align-self: stretch;
-    min-height: 215px;
+    min-height: 220px;
     height: auto;
     padding: 6px;
     border-radius: 12px;
@@ -2871,14 +2877,15 @@ dialog::backdrop {
     padding: 4px 6px;
   }
   body.in-game .app-main {
-    padding: 6px;
+    padding: 4px;
+  }
+  .felt-table {
+    min-height: calc(100svh - 46px);
+    gap: 4px;
+    padding: 6px 5px 8px;
   }
   .center-arena {
     min-height: 185px;
-  }
-  .felt-table {
-    gap: 4px;
-    padding: 5px 5px;
   }
   .seat-card {
     padding: 3px 3px;
