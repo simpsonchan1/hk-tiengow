@@ -103,6 +103,10 @@ let ws = null;
 let myName = localStorage.getItem('tg_name') || `街坊${Math.floor(100 + Math.random() * 899)}`;
 const storedAvatar = localStorage.getItem('tg_avatar');
 let myAvatar = HK_CHARACTERS.some((c) => c.id === storedAvatar) ? storedAvatar : HK_CHARACTERS[0].id;
+let reconnectToken = sessionStorage.getItem('tg_reconnect_token') || null;
+let lastRoomCode = sessionStorage.getItem('tg_room_code') || null;
+let pingTimer = null;
+let reconnectTimer = null;
 let roomState = null;
 let selectedTileIds = new Set();
 let showTileNames = true;
@@ -227,17 +231,41 @@ function saveProfile() {
 function sendWs(payload) {
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify(payload));
+    return true;
   }
+  return false;
 }
 
-// ---------- WebSocket Connection ----------
+// ---------- WebSocket Connection (with Heartbeat & Automatic Room Reclaim) ----------
 function connect() {
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   ws = new WebSocket(`${proto}//${location.host}`);
 
   ws.addEventListener('open', () => {
     saveProfile();
     sendWs({ type: 'set_profile', name: myName, avatar: myAvatar });
+
+    // Start 20s keep-alive ping so Render proxy / mobile Safari never drop active games
+    if (pingTimer) clearInterval(pingTimer);
+    pingTimer = setInterval(() => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        sendWs({ type: 'ping', ts: Date.now() });
+      }
+    }, 20000);
+
+    // If we were in a room before a brief disconnect, reclaim our exact seat!
+    if (lastRoomCode && reconnectToken) {
+      sendWs({ type: 'reconnect_room', code: lastRoomCode, token: reconnectToken });
+      return;
+    }
 
     const params = new URLSearchParams(location.search);
     const inviteCode = params.get('room');
@@ -258,25 +286,63 @@ function connect() {
   });
 
   ws.addEventListener('close', () => {
-    showToast('連線中斷，正在重新連線...');
-    setTimeout(connect, 1800);
+    if (pingTimer) {
+      clearInterval(pingTimer);
+      pingTimer = null;
+    }
+    if (roomState) {
+      showToast('🔄 連線暫時中斷，正自動重連返牌枱...');
+    }
+    reconnectTimer = setTimeout(connect, 1500);
   });
 }
 
+// Instant reconnect check when user returns to phone browser tab
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      connect();
+    } else {
+      sendWs({ type: 'ping', ts: Date.now() });
+    }
+  }
+});
+
 function handleServerMessage(msg) {
   switch (msg.type) {
+    case 'pong':
+      break;
     case 'welcome':
+      if (msg.reconnectToken && !lastRoomCode) {
+        reconnectToken = msg.reconnectToken;
+        sessionStorage.setItem('tg_reconnect_token', reconnectToken);
+      }
+      renderLobby(msg.lobby || []);
+      break;
+    case 'reconnect_failed':
+      lastRoomCode = null;
+      sessionStorage.removeItem('tg_room_code');
+      roomState = null;
+      selectedTileIds.clear();
+      showLobbyView();
+      renderLobby(msg.lobby || []);
+      showToast('牌枱已經完結，已返回大廳。');
+      break;
     case 'profile_ok':
     case 'lobby_update':
       renderLobby(msg.lobby || []);
       break;
     case 'left_room':
+      lastRoomCode = null;
+      sessionStorage.removeItem('tg_room_code');
       roomState = null;
       selectedTileIds.clear();
       showLobbyView();
       renderLobby(msg.lobby || []);
       break;
     case 'room_state':
+      lastRoomCode = msg.state.code;
+      sessionStorage.setItem('tg_room_code', lastRoomCode);
       onRoomState(msg.state);
       break;
     case 'chat_event':
@@ -284,7 +350,7 @@ function handleServerMessage(msg) {
       if (msg.entry.kind === 'chat' && msg.entry.seat !== undefined && msg.entry.seat !== null) {
         showSeatBubble(msg.entry.seat, msg.entry.text);
         sound.playChatPop();
-        if (!mobileChatOpen && window.innerWidth <= 820) {
+        if (!mobileChatOpen && window.innerWidth <= 1024) {
           unreadChatCount = Math.min(99, unreadChatCount + 1);
           el.mobileUnreadBadge.textContent = String(unreadChatCount);
           el.mobileUnreadBadge.hidden = false;
@@ -578,8 +644,9 @@ function renderTrickBoard(state, newlyPlayedSeq = null) {
     const tilesHtml = play.tiles
       .map((t, idx) => {
         const idxStyle = `style="--tile-idx:${idx}"`;
-        if (t.hidden) {
-          return `<div class="play-tile-wrap" ${idxStyle}>${renderDominoBackSvg()}</div>`;
+        // Always render discarded tiles face-down so a discarded tile (e.g. 地) NEVER looks like a face-up losing play!
+        if (!play.faceUp || t.hidden) {
+          return `<div class="play-tile-wrap is-facedown" ${idxStyle}>${renderDominoBackSvg()}</div>`;
         }
         return `
           <div class="play-tile-wrap" ${idxStyle}>
@@ -590,9 +657,13 @@ function renderTrickBoard(state, newlyPlayedSeq = null) {
       })
       .join('');
 
+    const ownDiscardNames = !play.faceUp && play.seat === state.mySeat
+      ? play.tiles.filter((t) => !t.hidden && t.name).map((t) => t.name).join('+')
+      : '';
+
     const tagHtml = play.faceUp
       ? `<span class="play-combo-tag">${isWin ? '👑 ' : ''}${escapeHtml(play.combo?.label || '')}</span>`
-      : `<span class="play-combo-tag discard">暗墊 ${play.count} 隻</span>`;
+      : `<span class="play-combo-tag discard">已暗墊 ${play.count} 隻${ownDiscardNames ? ` (${escapeHtml(ownDiscardNames)})` : ''}</span>`;
 
     const animCls = isJustPlayed
       ? `just-played from-${pos} ${play.faceUp ? '' : 'is-discard'}`
@@ -753,6 +824,8 @@ function renderActionBar(state) {
   el.discardFaceDownBtn.hidden = isLead;
   el.hintComboBtn.disabled = !isMyTurn;
   el.clearSelectionBtn.disabled = ids.length === 0;
+  el.playFaceUpBtn.classList.remove('btn-ready-pulse');
+  el.discardFaceDownBtn.classList.remove('btn-discard-ready');
 
   if (!isMyTurn) {
     const turnName = state.seats[state.turnSeat]?.name || '其他玩家';
@@ -767,7 +840,7 @@ function renderActionBar(state) {
   if (isLead) {
     el.playFaceUpBtn.textContent = '打出牌 (領出)';
     if (ids.length === 0) {
-      el.selectionPreview.textContent = '輪到你領牌！揀 1～4 隻合法天九牌型打出';
+      el.selectionPreview.textContent = '輪到你先出（領牌）！揀 1～4 隻合法天九牌型打出';
       el.playFaceUpBtn.disabled = true;
       return;
     }
@@ -789,16 +862,29 @@ function renderActionBar(state) {
           : '';
       el.selectionPreview.textContent = `✅ 合法牌型：【${check.combo.label}】${extra}`;
       el.playFaceUpBtn.disabled = false;
+      el.playFaceUpBtn.classList.add('btn-ready-pulse');
     } else {
       el.selectionPreview.textContent = `⚠️ ${check.error}`;
       el.playFaceUpBtn.disabled = true;
     }
   } else {
     el.playFaceUpBtn.textContent = '打出壓大';
-    el.discardFaceDownBtn.textContent = `暗墊 ${state.requiredCount} 隻 (躝牌)`;
+    el.discardFaceDownBtn.textContent = `暗墊 ${state.requiredCount} 隻`;
+
+    // Check upfront if player has ANY beating combo (helps avoid confusion!)
+    const possibleBeats = getBeatingCombos(state.myHand, state.currentWinningCombo, {
+      isFinalTrick,
+      playerTricksWon: myTricksWon,
+    });
 
     if (ids.length !== state.requiredCount) {
-      el.selectionPreview.textContent = `請揀選剛好 ${state.requiredCount} 隻牌（已揀 ${ids.length} 隻）`;
+      if (isFinalTrick && myTricksWon === 0 && state.requiredCount === 1) {
+        el.selectionPreview.textContent = '⚠️ 尾巡 0 棟規矩：不可單支結牌，請揀 1 隻按「暗墊」';
+      } else if (possibleBeats.length === 0) {
+        el.selectionPreview.textContent = `冇牌大過【${state.currentWinningCombo?.label}】→ 揀 ${state.requiredCount} 隻按「暗墊」(已揀 ${ids.length})`;
+      } else {
+        el.selectionPreview.textContent = `請揀選剛好 ${state.requiredCount} 隻牌（已揀 ${ids.length} 隻）`;
+      }
       el.playFaceUpBtn.disabled = true;
       el.discardFaceDownBtn.disabled = true;
       return;
@@ -818,13 +904,15 @@ function renderActionBar(state) {
     });
 
     if (beatCheck.ok) {
-      el.selectionPreview.textContent = `✅ 【${beatCheck.combo.label}】大過對方！可按「打出壓大」或選擇「暗墊」`;
+      el.selectionPreview.textContent = `✅ 【${beatCheck.combo.label}】大過【${state.currentWinningCombo?.label}】！按「打出壓大」或「暗墊」`;
       el.playFaceUpBtn.disabled = false;
+      el.playFaceUpBtn.classList.add('btn-ready-pulse');
     } else {
       const previewCombo = classifyCombo(selectedTiles);
       const comboPrefix = previewCombo ? `【${previewCombo.label}】` : '';
       el.selectionPreview.textContent = `${comboPrefix}${beatCheck.error}`;
       el.playFaceUpBtn.disabled = true;
+      el.discardFaceDownBtn.classList.add('btn-discard-ready');
     }
   }
 }
@@ -996,8 +1084,16 @@ el.myHandContainer.addEventListener('click', (e) => {
   const btn = e.target.closest('.hand-tile-btn');
   if (!btn || !roomState) return;
   const id = Number(btn.dataset.tileId);
+  const isFollowingSingle =
+    roomState.phase === 'playing' &&
+    roomState.trickPlays.length > 0 &&
+    roomState.requiredCount === 1;
+
   if (selectedTileIds.has(id)) {
     selectedTileIds.delete(id);
+  } else if (isFollowingSingle) {
+    // Smart 1-tap selection when following a 1-tile trick: replace previous pick cleanly!
+    selectedTileIds = new Set([id]);
   } else {
     if (selectedTileIds.size >= 4) {
       showToast('每次最多只可以揀 4 隻牌。');
@@ -1054,14 +1150,20 @@ el.hintComboBtn.addEventListener('click', () => {
 
 el.playFaceUpBtn.addEventListener('click', () => {
   if (!roomState) return;
-  sendWs({ type: 'play_tiles', tileIds: [...selectedTileIds], wantFaceUp: true });
-  selectedTileIds.clear();
+  const sent = sendWs({ type: 'play_tiles', tileIds: [...selectedTileIds], wantFaceUp: true });
+  if (!sent) {
+    showToast('⚠️ 連線重連中，請等 1 秒再按「打出牌」！');
+    connect();
+  }
 });
 
 el.discardFaceDownBtn.addEventListener('click', () => {
   if (!roomState) return;
-  sendWs({ type: 'play_tiles', tileIds: [...selectedTileIds], wantFaceUp: false });
-  selectedTileIds.clear();
+  const sent = sendWs({ type: 'play_tiles', tileIds: [...selectedTileIds], wantFaceUp: false });
+  if (!sent) {
+    showToast('⚠️ 連線重連中，請等 1 秒再按「暗墊」！');
+    connect();
+  }
 });
 
 el.chatForm.addEventListener('submit', (e) => {
