@@ -53,11 +53,13 @@ const el = {
 
   playerNameInput: document.getElementById('playerNameInput'),
   avatarPicker: document.getElementById('avatarPicker'),
+  sfSpotlightCard: document.getElementById('sfSpotlightCard'),
   selectedCharPreview: document.getElementById('selectedCharPreview'),
   startSoloBtn: document.getElementById('startSoloBtn'),
   quickMatchBtn: document.getElementById('quickMatchBtn'),
-  roomTitleInput: document.getElementById('roomTitleInput'),
   createRoomBtn: document.getElementById('createRoomBtn'),
+  openJoinPrivateBtn: document.getElementById('openJoinPrivateBtn'),
+  joinPrivateDialog: document.getElementById('joinPrivateDialog'),
   joinCodeForm: document.getElementById('joinCodeForm'),
   joinCodeInput: document.getElementById('joinCodeInput'),
   lobbyRoomsList: document.getElementById('lobbyRoomsList'),
@@ -155,30 +157,61 @@ function renderAvatarImg(charId, sizeClass = '') {
   return `<img class="${cls}" src="${ch.img}" alt="${escapeHtml(ch.name)}" loading="lazy">`;
 }
 
+function renderStatPips(val = 4) {
+  let html = '';
+  for (let i = 1; i <= 5; i++) {
+    html += `<span class="sf-stat-pip ${i <= val ? 'on' : ''}"></span>`;
+  }
+  return html;
+}
+
 function renderCharacterPicker() {
-  el.avatarPicker.innerHTML = HK_CHARACTERS.map((ch) => {
+  el.avatarPicker.innerHTML = HK_CHARACTERS.map((ch, idx) => {
     const active = ch.id === myAvatar;
     return `
       <button
         type="button"
-        class="char-card ${active ? 'active' : ''}"
+        class="sf-roster-tile ${active ? 'active' : ''}"
         data-avatar="${ch.id}"
+        data-idx="${idx}"
         aria-pressed="${active}"
       >
-        <img class="char-card-img" src="${ch.img}" alt="${escapeHtml(ch.name)}">
-        <span class="char-card-name">${escapeHtml(ch.name)}</span>
-        <span class="char-card-role">${escapeHtml(ch.title)}</span>
+        ${active ? '<span class="sf-cursor-1p" aria-hidden="true">1P</span>' : ''}
+        <img class="sf-roster-img" src="${ch.img}" alt="${escapeHtml(ch.name)}">
+        <span class="sf-roster-name">${escapeHtml(ch.name)}</span>
       </button>
     `;
   }).join('');
 
   const sel = getCharacter(myAvatar);
+  const stats = sel.stats || { power: 4, speed: 4, luck: 4 };
+  if (el.sfSpotlightCard && sel.accent) {
+    el.sfSpotlightCard.style.setProperty('--fighter-accent', sel.accent);
+  }
+
   el.selectedCharPreview.innerHTML = `
-    <img src="${sel.img}" alt="${escapeHtml(sel.name)}">
-    <div class="preview-char-meta">
-      <span class="preview-char-name">已揀角色：${escapeHtml(sel.name)}</span>
-      <span class="preview-char-title">${escapeHtml(sel.title)}</span>
-      <span class="preview-char-tagline">「${escapeHtml(sel.tagline)}」</span>
+    <div class="sf-portrait-stage">
+      <span class="sf-p1-ribbon" aria-hidden="true">1P READY</span>
+      <img class="sf-big-portrait" src="${sel.img}" alt="${escapeHtml(sel.name)}">
+    </div>
+    <div class="sf-fighter-info">
+      <span class="sf-fighter-title-pill">${escapeHtml(sel.title)}</span>
+      <h2 class="sf-fighter-name">${escapeHtml(sel.name)}</h2>
+      <p class="sf-fighter-quote">「${escapeHtml(sel.tagline)}」</p>
+      <div class="sf-stat-bars" aria-label="角色特色數值">
+        <div class="sf-stat-row">
+          <span class="sf-stat-lbl">牌力</span>
+          <div class="sf-stat-pips">${renderStatPips(stats.power)}</div>
+        </div>
+        <div class="sf-stat-row">
+          <span class="sf-stat-lbl">手速</span>
+          <div class="sf-stat-pips">${renderStatPips(stats.speed)}</div>
+        </div>
+        <div class="sf-stat-row">
+          <span class="sf-stat-lbl">運氣</span>
+          <div class="sf-stat-pips">${renderStatPips(stats.luck)}</div>
+        </div>
+      </div>
     </div>
   `;
 }
@@ -207,6 +240,7 @@ function attachLightDismissFallback(dialog) {
 }
 attachLightDismissFallback(el.cheatSheetDialog);
 attachLightDismissFallback(el.audioMixerDialog);
+attachLightDismissFallback(el.joinPrivateDialog);
 
 // Audio auto-unlock on first user gesture + Mixer UI sync
 function syncAudioButtons() {
@@ -483,7 +517,7 @@ function showGameView() {
 function renderLobby(rooms) {
   const openRooms = rooms.filter((r) => r.phase === 'waiting');
   if (openRooms.length === 0) {
-    el.lobbyRoomsList.innerHTML = `<div class="empty-lobby">暫時未有等待中嘅公開牌枱 — 你可以開新枱，或者按「快速配對」自動開公開枱等街坊入！</div>`;
+    el.lobbyRoomsList.innerHTML = `<div class="empty-lobby">暫時未有等待中嘅公開牌枱 — 按上方「快速找尋玩家」或「開私家枱」！</div>`;
     return;
   }
 
@@ -1301,6 +1335,22 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'h' || e.key === 'H' || e.key === '?') {
     e.preventDefault();
     toggleCheatSheet();
+    return;
+  }
+
+  // Street Fighter Arcade Arrow-Key Character Selection in Lobby
+  const inLobby = !el.lobbyView.hidden && !el.cheatSheetDialog?.open && !el.audioMixerDialog?.open && !el.joinPrivateDialog?.open;
+  if (!inLobby) return;
+  const moveMap = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -4, ArrowDown: 4 };
+  if (e.key in moveMap) {
+    e.preventDefault();
+    const curIdx = Math.max(0, HK_CHARACTERS.findIndex((c) => c.id === myAvatar));
+    const nextIdx = (curIdx + moveMap[e.key] + HK_CHARACTERS.length) % HK_CHARACTERS.length;
+    myAvatar = HK_CHARACTERS[nextIdx].id;
+    renderCharacterPicker();
+    saveProfile();
+    sound.playDealTick(nextIdx);
+    sendWs({ type: 'set_profile', name: myName, avatar: myAvatar });
   }
 });
 
@@ -1375,11 +1425,13 @@ el.leaveRoomBtn.addEventListener('click', () => {
 });
 
 el.avatarPicker.addEventListener('click', (e) => {
-  const btn = e.target.closest('.char-card');
+  const btn = e.target.closest('.sf-roster-tile');
   if (!btn) return;
+  const idx = Number(btn.dataset.idx || 0);
   myAvatar = btn.dataset.avatar;
   renderCharacterPicker();
   saveProfile();
+  sound.playDealTick(idx);
   sendWs({ type: 'set_profile', name: myName, avatar: myAvatar });
 });
 
@@ -1388,20 +1440,34 @@ el.playerNameInput.addEventListener('change', () => {
   sendWs({ type: 'set_profile', name: myName, avatar: myAvatar });
 });
 
+// Button 1: 即時開枱 (vs 電腦)
 el.startSoloBtn.addEventListener('click', () => {
   saveProfile();
+  sound.playTileClack();
   sendWs({ type: 'create_room', name: myName, avatar: myAvatar, title: `${myName} 冰室練牌枱`, isSolo: true });
 });
 
+// Button 2: 快速找尋玩家
 el.quickMatchBtn.addEventListener('click', () => {
   saveProfile();
+  sound.playTileClack();
   sendWs({ type: 'quick_match', name: myName, avatar: myAvatar });
 });
 
+// Button 3.1: 開私家枱 (Private invite-only room)
 el.createRoomBtn.addEventListener('click', () => {
   saveProfile();
-  const title = el.roomTitleInput.value.trim() || `${myName}嘅旺角霓虹枱`;
-  sendWs({ type: 'create_room', name: myName, avatar: myAvatar, title, isSolo: false });
+  sound.playTileClack();
+  sendWs({ type: 'create_room', name: myName, avatar: myAvatar, title: `${myName}嘅私家枱`, isSolo: false, isPrivate: true });
+});
+
+// Button 3.2: 加入私家枱 (Opens private room code dialog)
+el.openJoinPrivateBtn?.addEventListener('click', () => {
+  if (el.joinPrivateDialog && !el.joinPrivateDialog.open) {
+    el.joinCodeInput.value = '';
+    el.joinPrivateDialog.showModal();
+    requestAnimationFrame(() => el.joinCodeInput.focus());
+  }
 });
 
 el.joinCodeForm.addEventListener('submit', (e) => {
@@ -1409,6 +1475,8 @@ el.joinCodeForm.addEventListener('submit', (e) => {
   saveProfile();
   const code = el.joinCodeInput.value.trim().toUpperCase();
   if (!code) return;
+  if (el.joinPrivateDialog?.open) el.joinPrivateDialog.close();
+  sound.playTileClack();
   sendWs({ type: 'join_room', code, name: myName, avatar: myAvatar });
 });
 
