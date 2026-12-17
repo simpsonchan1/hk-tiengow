@@ -19,8 +19,36 @@ const VOICE_CLIPS = {
   quartet: { url: '/assets/voices/quartet.m4a', fallbackText: '賀四大！大殺三方！' },
   double_tin: { url: '/assets/voices/double_tin.m4a', fallbackText: '雙天！' },
   double_dei: { url: '/assets/voices/double_dei.m4a', fallbackText: '雙地！' },
-  beat: { url: '/assets/voices/beat.m4a', fallbackText: '打！' },
+  beat: { url: '/assets/voices/beat_m_mature.mp3', fallbackText: '打！' },
+  beat_m_mature: { url: '/assets/voices/beat_m_mature.mp3', fallbackText: '打！' },
+  beat_m_young: { url: '/assets/voices/beat_m_young.mp3', fallbackText: '打！' },
+  beat_f_mature: { url: '/assets/voices/beat_f_mature.mp3', fallbackText: '打！' },
+  beat_f_young: { url: '/assets/voices/beat_f_young.mp3', fallbackText: '打！' },
   win_round: { url: '/assets/voices/win_round.m4a', fallbackText: '結牌贏咗！多謝老闆！' },
+};
+
+// Age & gender matched custom Cantonese "打！" voice per character
+const CHAR_BEAT_VOICE = {
+  hk_construction: 'beat_m_mature', // 地盤佬 — mature male
+  hk_taxi: 'beat_m_mature',         // 的士大佬 — mature male
+  hk_kungfu: 'beat_m_mature',       // 功夫雀聖 — mature male
+  hk_delivery: 'beat_m_young',      // 外賣仔 — young male
+  hk_liondance: 'beat_m_young',     // 醒獅少年 — young male
+  hk_pauje: 'beat_f_mature',        // 包租婆 — mature female
+  hk_dimsum: 'beat_f_mature',       // 點心阿姐 — mature female
+  hk_student: 'beat_f_young',       // 魚蛋妹 — young female
+};
+
+// Subtle natural rate tweaks for custom recorded "打！" clips (stays natural!)
+const CHAR_BEAT_RATE = {
+  hk_construction: 0.95,
+  hk_taxi: 0.99,
+  hk_kungfu: 1.03,
+  hk_delivery: 0.99,
+  hk_liondance: 1.03,
+  hk_pauje: 0.96,
+  hk_dimsum: 1.03,
+  hk_student: 1.0,
 };
 
 // Distinct character vocal timbre via subtle playbackRate tuning
@@ -625,13 +653,17 @@ class SoundEngine {
 
   async playVoice(clipKey, charId = null) {
     if (!this.voiceEnabled || this.voiceVolume <= 0) return;
-    const meta = VOICE_CLIPS[clipKey];
+    const isBeat = clipKey === 'beat';
+    const resolvedKey = isBeat && charId && CHAR_BEAT_VOICE[charId]
+      ? CHAR_BEAT_VOICE[charId]
+      : clipKey;
+    const meta = VOICE_CLIPS[resolvedKey];
     if (!meta) return;
 
     const ctx = this.ensureCtx();
     if (!ctx || ctx.state !== 'running' || !this.voiceBus) return;
 
-    const buffer = await this.loadVoiceBuffer(clipKey);
+    const buffer = await this.loadVoiceBuffer(resolvedKey);
     if (!buffer) {
       // Graceful browser speechSynthesis fallback if audio clip failed to decode
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -655,7 +687,9 @@ class SoundEngine {
 
     const src = ctx.createBufferSource();
     src.buffer = buffer;
-    const baseRate = (charId && CHAR_VOICE_RATE[charId]) || 1.0;
+    const baseRate = isBeat
+      ? ((charId && CHAR_BEAT_RATE[charId]) || 1.0)
+      : ((charId && CHAR_VOICE_RATE[charId]) || 1.0);
     src.playbackRate.value = baseRate;
 
     src.connect(this.voiceBus);

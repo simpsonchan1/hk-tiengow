@@ -47,6 +47,7 @@ const el = {
   voiceVolSlider: document.getElementById('voiceVolSlider'),
   voiceVolVal: document.getElementById('voiceVolVal'),
   mixerVoiceToggle: document.getElementById('mixerVoiceToggle'),
+  testBeatVoiceBtn: document.getElementById('testBeatVoiceBtn'),
   testVoiceBtn: document.getElementById('testVoiceBtn'),
   testClackBtn: document.getElementById('testClackBtn'),
   leaveRoomBtn: document.getElementById('leaveRoomBtn'),
@@ -1417,6 +1418,10 @@ el.voiceVolSlider?.addEventListener('input', (e) => {
   sound.setVoiceVolume(Number(e.target.value) / 100);
 });
 
+el.testBeatVoiceBtn?.addEventListener('click', () => {
+  sound.ensureCtx();
+  sound.playVoice('beat', myAvatar);
+});
 el.testVoiceBtn?.addEventListener('click', () => {
   sound.ensureCtx();
   sound.playVoice('supreme', myAvatar);
@@ -1441,6 +1446,7 @@ el.avatarPicker.addEventListener('click', (e) => {
   renderCharacterPicker();
   saveProfile();
   sound.playDealTick(idx);
+  sound.playVoice('beat', myAvatar);
   sendWs({ type: 'set_profile', name: myName, avatar: myAvatar });
 });
 
