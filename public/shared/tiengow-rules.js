@@ -25,15 +25,15 @@ export const CIVIL_DEFS = [
 ];
 
 export const MILITARY_DEFS = [
-  { code: 'm9_45', rank: 6, militaryValue: 9, top: 4, bottom: 5, mixedGroup: 4, name: '雜九',   fullName: '紅九 (4+5)',  memo: '武子最大，與白九同級' },
-  { code: 'm9_36', rank: 6, militaryValue: 9, top: 3, bottom: 6, mixedGroup: 4, name: '雜九',   fullName: '白九 (3+6)',  memo: '武子最大，與紅九同級' },
-  { code: 'm8_26', rank: 5, militaryValue: 8, top: 2, bottom: 6, mixedGroup: 3, name: '雜八',   fullName: '平八 (2+6)',  memo: '武子八點，與歪八同級' },
-  { code: 'm8_35', rank: 5, militaryValue: 8, top: 3, bottom: 5, mixedGroup: 3, name: '雜八',   fullName: '歪八 (3+5)',  memo: '武子八點，與平八同級' },
-  { code: 'm7_34', rank: 4, militaryValue: 7, top: 4, bottom: 3, mixedGroup: 2, name: '雜七',   fullName: '紅七 (4+3)',  memo: '武子七點，與白七同級' },
-  { code: 'm7_25', rank: 4, militaryValue: 7, top: 2, bottom: 5, mixedGroup: 2, name: '雜七',   fullName: '白七 (2+5)',  memo: '武子七點，與紅七同級' },
+  { code: 'm9_45', rank: 6, militaryValue: 9, top: 4, bottom: 5, mixedGroup: 4, name: '武九',   fullName: '紅九 (4+5)',  memo: '武子最大，與白九同級' },
+  { code: 'm9_36', rank: 6, militaryValue: 9, top: 3, bottom: 6, mixedGroup: 4, name: '武九',   fullName: '白九 (3+6)',  memo: '武子最大，與紅九同級' },
+  { code: 'm8_26', rank: 5, militaryValue: 8, top: 2, bottom: 6, mixedGroup: 3, name: '武八',   fullName: '平八 (2+6)',  memo: '武子八點，與歪八同級' },
+  { code: 'm8_35', rank: 5, militaryValue: 8, top: 3, bottom: 5, mixedGroup: 3, name: '武八',   fullName: '歪八 (3+5)',  memo: '武子八點，與平八同級' },
+  { code: 'm7_34', rank: 4, militaryValue: 7, top: 4, bottom: 3, mixedGroup: 2, name: '武七',   fullName: '紅七 (4+3)',  memo: '武子七點，與白七同級' },
+  { code: 'm7_25', rank: 4, militaryValue: 7, top: 2, bottom: 5, mixedGroup: 2, name: '武七',   fullName: '白七 (2+5)',  memo: '武子七點，與紅七同級' },
   { code: 'm6_24', rank: 3, militaryValue: 6, top: 4, bottom: 2, mixedGroup: null, name: '大頭六', fullName: '大頭六 / 大雞六 (2+4)', memo: '配山雞(三雞)成「至尊」', supremePart: true },
-  { code: 'm5_14', rank: 2, militaryValue: 5, top: 1, bottom: 4, mixedGroup: 1, name: '雜五',   fullName: '紅五 (1+4)',  memo: '武子五點，全紅點' },
-  { code: 'm5_23', rank: 2, militaryValue: 5, top: 2, bottom: 3, mixedGroup: 1, name: '雜五',   fullName: '白五 (2+3)',  memo: '武子五點，全白點' },
+  { code: 'm5_14', rank: 2, militaryValue: 5, top: 1, bottom: 4, mixedGroup: 1, name: '武五',   fullName: '紅五 (1+4)',  memo: '武子五點，全紅點' },
+  { code: 'm5_23', rank: 2, militaryValue: 5, top: 2, bottom: 3, mixedGroup: 1, name: '武五',   fullName: '白五 (2+3)',  memo: '武子五點，全白點' },
   { code: 'm3_12', rank: 1, militaryValue: 3, top: 1, bottom: 2, mixedGroup: null, name: '山雞',   fullName: '山雞 / 三雞 (1+2)', memo: '配大頭六(大雞六)成「至尊」', supremePart: true },
 ];
 
