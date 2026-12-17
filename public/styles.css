@@ -632,25 +632,25 @@ body {
    STREET FIGHTER ARCADE CHARACTER SELECT FRONT PAGE (.sf-lobby)
    ========================================================================== */
 .lobby-view.sf-lobby {
-  max-width: 1180px;
+  max-width: 1120px;
   width: 100%;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
 .sf-header-strip {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  padding: 2px 8px;
+  gap: 12px;
+  padding: 0 8px;
 }
 .sf-logo-img {
-  height: 62px;
+  height: 42px;
   width: auto;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1.5px solid rgba(253, 230, 138, 0.5);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
 }
@@ -658,14 +658,14 @@ body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: 1px;
 }
 .sf-arcade-tag {
   display: inline-block;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 900;
   letter-spacing: 0.24em;
-  padding: 2px 10px;
+  padding: 1px 9px;
   border-radius: 4px;
   background: linear-gradient(90deg, #dc2626, #f59e0b);
   color: #fff;
@@ -674,7 +674,7 @@ body {
 }
 .sf-main-title {
   margin: 0;
-  font-size: clamp(1.35rem, 2.3vw, 1.95rem);
+  font-size: clamp(1.22rem, 2.1vw, 1.72rem);
   font-weight: 900;
   font-style: italic;
   letter-spacing: 0.05em;
@@ -685,41 +685,39 @@ body {
   filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.65));
 }
 
-/* Main 2-Column Street Fighter Stage */
+/* Stacked Street Fighter Arcade Stage: Huge Half-Body Spotlight on top -> 8 Fighters on ONE line below */
 .sf-select-stage {
-  display: grid;
-  grid-template-columns: minmax(360px, 1.08fr) minmax(380px, 1fr);
-  gap: 14px;
-  align-items: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-/* Left Panel: BIG Featured Fighter Spotlight */
+/* Full-Width Featured Half-Body Fighter Spotlight */
 .sf-spotlight-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 18px;
-  border-radius: 18px;
+  gap: 8px;
+  padding: 10px 22px 10px;
+  border-radius: 16px;
   background:
-    radial-gradient(circle at 24% 38%, color-mix(in srgb, var(--fighter-accent, #f59e0b) 28%, transparent) 0%, transparent 62%),
+    radial-gradient(circle at 28% 45%, color-mix(in srgb, var(--fighter-accent, #f59e0b) 32%, transparent) 0%, transparent 56%),
     repeating-linear-gradient(-28deg, rgba(255, 255, 255, 0.022) 0 12px, transparent 12px 24px),
     linear-gradient(145deg, #0c1f18 0%, #07130f 100%);
-  border: 2px solid color-mix(in srgb, var(--fighter-accent, #f59e0b) 65%, #fde68a);
+  border: 2px solid color-mix(in srgb, var(--fighter-accent, #f59e0b) 68%, #fde68a);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62), inset 0 0 32px rgba(0, 0, 0, 0.45);
   overflow: hidden;
 }
 .sf-fighter-showcase {
   display: flex;
   align-items: center;
-  gap: 18px;
-  flex: 1;
+  justify-content: center;
+  gap: 26px;
 }
 .sf-portrait-stage {
   position: relative;
   flex-shrink: 0;
-  padding: 6px;
+  padding: 5px;
 }
 .sf-portrait-stage::before,
 .sf-portrait-stage::after {
@@ -744,21 +742,23 @@ body {
   border-width: 0 3px 3px 0;
   border-radius: 0 0 6px 0;
 }
+/* True 3:4 Half-Body Dynamic Fighter Illustration */
 .sf-big-portrait {
   display: block;
-  width: clamp(190px, 21vw, 248px);
-  height: clamp(190px, 21vw, 248px);
-  border-radius: 14px;
+  height: clamp(210px, 31dvh, 295px);
+  width: auto;
+  aspect-ratio: 3 / 4;
+  border-radius: 13px;
   object-fit: cover;
-  object-position: center;
+  object-position: top center;
   border: 3px solid var(--gold-bright);
   box-shadow:
-    0 12px 30px rgba(0, 0, 0, 0.72),
-    0 0 28px color-mix(in srgb, var(--fighter-accent, #f59e0b) 48%, transparent);
+    0 14px 34px rgba(0, 0, 0, 0.76),
+    0 0 30px color-mix(in srgb, var(--fighter-accent, #f59e0b) 50%, transparent);
   animation: sfFighterEnter 0.28s cubic-bezier(0.18, 1.24, 0.32, 1) both;
 }
 @keyframes sfFighterEnter {
-  0%   { opacity: 0.25; transform: translateX(-18px) scale(0.92); }
+  0%   { opacity: 0.25; transform: translateX(-20px) scale(0.93); }
   100% { opacity: 1; transform: translateX(0) scale(1); }
 }
 .sf-p1-ribbon {
@@ -766,7 +766,7 @@ body {
   top: -2px;
   right: -2px;
   z-index: 4;
-  padding: 3px 10px;
+  padding: 3px 11px;
   border-radius: 6px;
   background: linear-gradient(135deg, #ef4444, #b91c1c);
   border: 1.5px solid #fef08a;
@@ -781,70 +781,71 @@ body {
 .sf-fighter-info {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
   min-width: 0;
   flex: 1;
+  max-width: 480px;
 }
 .sf-fighter-title-pill {
   align-self: flex-start;
-  padding: 2px 10px;
+  padding: 2px 12px;
   border-radius: 4px;
   background: rgba(253, 224, 71, 0.16);
   border: 1px solid rgba(253, 224, 71, 0.55);
   color: #fef08a;
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   transform: skewX(-8deg);
 }
 .sf-fighter-name {
   margin: 0;
-  font-size: clamp(1.65rem, 2.6vw, 2.25rem);
+  font-size: clamp(1.9rem, 3vw, 2.65rem);
   font-weight: 900;
   font-style: italic;
   line-height: 1.05;
   color: #fff;
-  text-shadow: 0 4px 14px rgba(0, 0, 0, 0.7), 0 0 18px color-mix(in srgb, var(--fighter-accent, #f59e0b) 55%, transparent);
+  text-shadow: 0 4px 14px rgba(0, 0, 0, 0.7), 0 0 22px color-mix(in srgb, var(--fighter-accent, #f59e0b) 60%, transparent);
 }
 .sf-fighter-quote {
   margin: 0;
-  font-size: 0.88rem;
+  font-size: 0.96rem;
   font-weight: 700;
   color: #e2e8f0;
-  line-height: 1.35;
+  line-height: 1.4;
   border-left: 3px solid var(--gold-bright);
-  padding-left: 9px;
+  padding-left: 11px;
 }
 
 /* Arcade Power Stat Bars */
 .sf-stat-bars {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   margin-top: 2px;
 }
 .sf-stat-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.74rem;
+  gap: 10px;
+  font-size: 0.78rem;
   font-weight: 800;
   color: #cbd5e1;
 }
 .sf-stat-lbl {
-  width: 34px;
+  width: 36px;
   flex-shrink: 0;
   color: var(--gold-bright);
 }
 .sf-stat-pips {
   display: flex;
-  gap: 4px;
+  gap: 5px;
   flex: 1;
 }
 .sf-stat-pip {
-  height: 7px;
+  height: 8px;
   flex: 1;
-  max-width: 28px;
+  max-width: 38px;
   border-radius: 2px;
   transform: skewX(-16deg);
   background: rgba(255, 255, 255, 0.12);
@@ -858,8 +859,9 @@ body {
 .sf-player-name-bar {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
-  padding-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 .sf-name-label {
@@ -869,24 +871,25 @@ body {
   white-space: nowrap;
 }
 .sf-player-name-bar input[type="text"] {
-  padding: 7px 12px;
-  font-size: 0.92rem;
+  max-width: 340px;
+  padding: 6px 12px;
+  font-size: 0.9rem;
   font-weight: 700;
   border-radius: 9px;
   border: 1.5px solid rgba(253, 224, 71, 0.35);
   background: rgba(4, 12, 9, 0.88);
 }
 
-/* Right Panel: Street Fighter 4x2 Fighter Roster Grid */
+/* Middle Strip: ALL 8 Fighters Listed on ONE Single Horizontal Line */
 .sf-roster-panel {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px;
-  border-radius: 18px;
-  background: rgba(8, 22, 17, 0.92);
-  border: 1.5px solid rgba(234, 185, 73, 0.38);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.52);
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(8, 22, 17, 0.94);
+  border: 1.5px solid rgba(234, 185, 73, 0.42);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
 }
 .sf-roster-header {
   display: flex;
@@ -895,22 +898,23 @@ body {
   gap: 8px;
 }
 .sf-roster-title {
-  font-size: 0.84rem;
+  font-size: 0.76rem;
   font-weight: 900;
   letter-spacing: 0.08em;
   color: var(--gold-bright);
 }
 .sf-roster-hint {
-  font-size: 0.74rem;
+  font-size: 0.7rem;
   color: var(--text-muted);
 }
 
 .sf-roster-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 9px;
-  flex: 1;
-  align-content: center;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: 840px;
+  margin: 0 auto;
 }
 .sf-roster-tile {
   position: relative;
@@ -950,9 +954,9 @@ body {
   object-position: center;
 }
 .sf-roster-name {
-  padding: 4px 3px;
+  padding: 3px 2px;
   text-align: center;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 900;
   background: linear-gradient(180deg, rgba(8, 20, 15, 0.92), #050f0b);
   color: #f8fafc;
@@ -997,9 +1001,9 @@ body {
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 4px;
-  padding: 13px 18px;
-  border-radius: 15px;
+  gap: 2px;
+  padding: 10px 16px;
+  border-radius: 14px;
   border: 2px solid transparent;
   cursor: pointer;
   font-family: inherit;
@@ -1062,9 +1066,9 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 15px;
+  gap: 6px;
+  padding: 8px 11px;
+  border-radius: 14px;
   background: linear-gradient(145deg, rgba(217, 119, 6, 0.22), rgba(15, 23, 42, 0.86));
   border: 2px solid rgba(251, 191, 36, 0.62);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
@@ -3137,10 +3141,11 @@ dialog::backdrop {
   .sf-portrait-stage::before { border-right: 0; border-bottom: 0; }
   .sf-portrait-stage::after  { border-left: 0; border-top: 0; }
   .sf-big-portrait {
-    width: 138px;
-    height: 138px;
+    width: 146px;
+    height: 194px;
     border-radius: 11px;
     border-width: 2.5px;
+    object-position: top center;
   }
   .sf-p1-ribbon {
     font-size: 0.66rem;
@@ -3182,30 +3187,37 @@ dialog::backdrop {
     padding: 6px 9px;
     font-size: 0.84rem;
   }
+  /* All 8 Characters Listed on ONE Single Horizontal Row on Mobile too! */
   .sf-roster-panel {
-    padding: 8px 9px;
-    gap: 6px;
+    padding: 7px 6px;
+    gap: 5px;
     border-radius: 14px;
   }
   .sf-roster-title {
-    font-size: 0.74rem;
+    font-size: 0.7rem;
   }
   .sf-roster-grid {
-    gap: 6px;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 3px;
   }
   .sf-roster-tile {
-    border-radius: 9px;
-    border-width: 2px;
+    border-radius: 7px;
+    border-width: 1.5px;
+  }
+  .sf-roster-tile.active {
+    transform: scale(1.06);
   }
   .sf-roster-name {
-    font-size: 0.66rem;
-    padding: 3px 2px;
+    font-size: 0.48rem;
+    padding: 2px 1px;
+    letter-spacing: -0.02em;
   }
   .sf-cursor-1p {
-    font-size: 0.56rem;
-    padding: 0 4px;
-    top: 2px;
-    left: 2px;
+    font-size: 0.48rem;
+    padding: 0 3px;
+    top: 1px;
+    left: 1px;
+    border-width: 1px;
   }
 
   /* 3 Main Arcade Action Buttons on Mobile */
