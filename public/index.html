@@ -24,7 +24,7 @@
       <div class="hud-pill hud-code">
         <span>房號</span>
         <strong id="hudRoomCode">----</strong>
-        <button id="copyInviteBtn" type="button" class="btn-chip" aria-label="複製邀請連結">📋 複製連結</button>
+        <button id="copyInviteBtn" type="button" class="btn-chip" aria-label="複製邀請連結">📋 <span class="btn-lbl-long">複製連結</span><span class="btn-lbl-short">複製</span></button>
       </div>
       <div id="hudRoundInfo" class="hud-pill hud-round">等待開局</div>
     </div>
@@ -39,11 +39,11 @@
       <button id="toggleTileNamesBtn" type="button" class="btn btn-ghost hide-mobile-xs" aria-pressed="true">
         🏷️ 牌名：開
       </button>
-      <button id="toggleBgmBtn" type="button" class="btn btn-ghost" aria-pressed="true" aria-label="切換背景音樂">
-        🎵 <span class="btn-lbl-long">音樂：開</span>
+      <button id="toggleBgmBtn" type="button" class="btn btn-ghost" aria-pressed="true" aria-label="切換 Lo-Fi 背景音樂">
+        🎵 <span class="btn-lbl-long">Lo-Fi：開</span>
       </button>
-      <button id="toggleSoundBtn" type="button" class="btn btn-ghost hide-mobile-xs" aria-pressed="true" aria-label="切換出牌音效">
-        🔊 音效
+      <button id="openAudioMixerBtn" type="button" class="btn btn-ghost" aria-controls="audioMixerDialog" aria-label="開啟音效及配音混音設定">
+        🎚️ <span class="btn-lbl-long">混音</span>
       </button>
       <button id="leaveRoomBtn" type="button" class="btn btn-danger-soft" hidden>
         <span class="btn-lbl-long">離開牌枱</span><span class="btn-lbl-short">離枱</span>
@@ -304,6 +304,60 @@
         </div>
       </div>
       <div id="cheatSheetBody" class="cs-dialog-body"></div>
+    </div>
+  </dialog>
+
+  <!-- Native Modal Popup Window: Audio & Cantonese Voice Mixer -->
+  <dialog id="audioMixerDialog" class="audio-dialog" closedby="any" aria-labelledby="audioMixerTitle">
+    <div class="audio-dialog-shell">
+      <div class="audio-dialog-header">
+        <div>
+          <h2 id="audioMixerTitle" class="audio-dialog-title">🎚️ 聲效與粵語配音混音</h2>
+          <p class="audio-dialog-sub">獨立調校香港 Lo-Fi 音樂、骨牌音效同角色配音音量</p>
+        </div>
+        <form method="dialog">
+          <button id="closeAudioMixerBtn" type="submit" class="cs-close-x" aria-label="關閉混音設定" autofocus>✕</button>
+        </form>
+      </div>
+      <div class="audio-mixer-body">
+        <div class="mixer-row">
+          <div class="mixer-row-top">
+            <label for="bgmVolSlider" class="mixer-label">🎵 香港 Lo-Fi 背景音樂</label>
+            <button id="mixerBgmToggle" type="button" class="btn btn-chip" aria-pressed="true">開</button>
+          </div>
+          <div class="mixer-slider-wrap">
+            <input id="bgmVolSlider" class="mixer-slider" type="range" min="0" max="100" value="72">
+            <span id="bgmVolVal" class="mixer-val">72%</span>
+          </div>
+        </div>
+
+        <div class="mixer-row">
+          <div class="mixer-row-top">
+            <label for="sfxVolSlider" class="mixer-label">🀄 骨牌落枱與動畫音效</label>
+            <button id="mixerSfxToggle" type="button" class="btn btn-chip" aria-pressed="true">開</button>
+          </div>
+          <div class="mixer-slider-wrap">
+            <input id="sfxVolSlider" class="mixer-slider" type="range" min="0" max="100" value="85">
+            <span id="sfxVolVal" class="mixer-val">85%</span>
+          </div>
+        </div>
+
+        <div class="mixer-row">
+          <div class="mixer-row-top">
+            <label for="voiceVolSlider" class="mixer-label">🗣️ 粵語角色招牌配音</label>
+            <button id="mixerVoiceToggle" type="button" class="btn btn-chip" aria-pressed="true">開</button>
+          </div>
+          <div class="mixer-slider-wrap">
+            <input id="voiceVolSlider" class="mixer-slider" type="range" min="0" max="100" value="95">
+            <span id="voiceVolVal" class="mixer-val">95%</span>
+          </div>
+        </div>
+
+        <div class="mixer-footer">
+          <button id="testVoiceBtn" type="button" class="btn btn-gold-soft btn-sm">🗣️ 試聽配音「至尊無敵！」</button>
+          <button id="testClackBtn" type="button" class="btn btn-ghost btn-sm">🀄 試聽骨牌聲</button>
+        </div>
+      </div>
     </div>
   </dialog>
 

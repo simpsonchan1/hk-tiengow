@@ -815,6 +815,110 @@ body {
   box-shadow: 0 0 18px rgba(253, 230, 138, 0.65);
 }
 
+/* Circular / Rounded-Square Authoritative Turn Countdown Timer Ring */
+.avatar-timer-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 13px;
+}
+.avatar-timer-wrap.has-timer {
+  padding: 4px;
+}
+.turn-timer-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 3;
+}
+.timer-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 5.5;
+}
+.timer-progress {
+  fill: none;
+  stroke: #fde047;
+  stroke-width: 6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgba(253, 224, 71, 0.7));
+  transition: stroke 0.25s ease;
+}
+.avatar-timer-wrap.timer-warn .timer-progress {
+  stroke: #fb923c;
+  filter: drop-shadow(0 0 7px rgba(251, 146, 60, 0.8));
+}
+.avatar-timer-wrap.timer-urgent .timer-progress {
+  stroke: #f87171;
+  filter: drop-shadow(0 0 9px rgba(248, 113, 113, 0.95));
+}
+.turn-timer-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  z-index: 5;
+  min-width: 24px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(9, 21, 16, 0.96);
+  border: 1.5px solid #fde047;
+  color: #fef08a;
+  font-size: 0.7rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+}
+.avatar-timer-wrap.timer-warn .turn-timer-badge {
+  border-color: #fb923c;
+  color: #fed7aa;
+}
+.avatar-timer-wrap.timer-urgent .turn-timer-badge {
+  background: #991b1b;
+  border-color: #fca5a5;
+  color: #fff;
+  animation: timerUrgentPulse 0.55s ease-in-out infinite alternate;
+}
+@keyframes timerUrgentPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.16); }
+}
+
+/* Floating +k 棟! Gain Badge over Winning Seat */
+.trick-gain-pop {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #b45309);
+  border: 1.5px solid #fef08a;
+  color: #fffbeb;
+  font-size: 0.92rem;
+  font-weight: 900;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6), 0 0 16px rgba(251, 191, 36, 0.65);
+  animation: trickGainFloat 1.05s cubic-bezier(0.2, 1.15, 0.35, 1) forwards;
+}
+@keyframes trickGainFloat {
+  0%   { opacity: 0; transform: translateX(-50%) translateY(10px) scale(0.7); }
+  22%  { opacity: 1; transform: translateX(-50%) translateY(-10px) scale(1.12); }
+  65%  { opacity: 1; transform: translateX(-50%) translateY(-22px) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-40px) scale(0.92); }
+}
+
 .profile-field {
   display: flex;
   flex-direction: column;
@@ -1391,6 +1495,69 @@ input[type="text"] {
   animation-delay: calc(var(--tile-idx, 0) * 55ms);
 }
 
+/* Trick-Sweep Animation: all 4 played clusters smoothly glide into the winning player's seat */
+.play-cluster.sweeping {
+  pointer-events: none;
+  animation-duration: 0.68s !important;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1) !important;
+  animation-fill-mode: forwards !important;
+}
+.play-cluster.sweeping.sweep-to-top    { animation-name: sweepToTop !important; }
+.play-cluster.sweeping.sweep-to-bottom { animation-name: sweepToBottom !important; }
+.play-cluster.sweeping.sweep-to-left   { animation-name: sweepToLeft !important; }
+.play-cluster.sweeping.sweep-to-right  { animation-name: sweepToRight !important; }
+
+@keyframes sweepToTop {
+  0%   { opacity: 1; transform: translate(0, 0) scale(1); }
+  25%  { opacity: 1; transform: translate(0, 6px) scale(0.96); }
+  100% { opacity: 0; transform: translate(0, -145px) scale(0.42); }
+}
+@keyframes sweepToBottom {
+  0%   { opacity: 1; transform: translate(0, 0) scale(1); }
+  25%  { opacity: 1; transform: translate(0, -6px) scale(0.96); }
+  100% { opacity: 0; transform: translate(0, 145px) scale(0.42); }
+}
+@keyframes sweepToLeft {
+  0%   { opacity: 1; transform: translate(0, 0) scale(1); }
+  25%  { opacity: 1; transform: translate(8px, 0) scale(0.96); }
+  100% { opacity: 0; transform: translate(-185px, 0) scale(0.42); }
+}
+@keyframes sweepToRight {
+  0%   { opacity: 1; transform: translate(0, 0) scale(1); }
+  25%  { opacity: 1; transform: translate(-8px, 0) scale(0.96); }
+  100% { opacity: 0; transform: translate(185px, 0) scale(0.42); }
+}
+
+/* Round-Start 8-Tile Dealing Fan Animation */
+.hand-tile-btn.dealing {
+  animation: dealTileFan 0.44s cubic-bezier(0.18, 1.24, 0.32, 1) both;
+  animation-delay: calc(var(--deal-idx, 0) * 56ms);
+}
+@keyframes dealTileFan {
+  0% {
+    opacity: 0;
+    transform: translateY(42px) scale(0.74) rotate(calc((var(--deal-idx, 3) - 3.5) * 4.5deg));
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.03) rotate(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+/* Score Rollup Pop */
+.rollup-done {
+  animation: scorePop 0.34s cubic-bezier(0.2, 1.3, 0.35, 1);
+}
+@keyframes scorePop {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
 /* Subtle table punch on Supreme / Quartet */
 .felt-table.table-impact {
   animation: tablePunch 0.38s ease-out;
@@ -1446,6 +1613,11 @@ input[type="text"] {
 @media (prefers-reduced-motion: reduce) {
   .play-cluster.just-played,
   .play-cluster.just-played .play-tile-wrap,
+  .play-cluster.sweeping,
+  .hand-tile-btn.dealing,
+  .trick-gain-pop,
+  .turn-timer-badge,
+  .rollup-done,
   .fx-ring,
   .fx-stamp,
   .felt-table.table-impact,
@@ -1926,6 +2098,92 @@ input[type="text"] {
   font-size: 0.9rem;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
   pointer-events: none;
+}
+
+/* Native <dialog> Audio & Voice Mixer */
+.audio-dialog {
+  padding: 0;
+  border: 2px solid var(--gold);
+  border-radius: 18px;
+  background: #0a1813;
+  color: var(--text-main);
+  width: min(420px, 92vw);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78);
+}
+.audio-dialog-shell {
+  display: flex;
+  flex-direction: column;
+}
+.audio-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, #122a21, #0c1f18);
+  border-bottom: 1px solid rgba(234, 185, 73, 0.32);
+}
+.audio-dialog-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: var(--gold-bright);
+}
+.audio-dialog-sub {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+.audio-mixer-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.mixer-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.mixer-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mixer-label {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.mixer-slider-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mixer-slider {
+  flex: 1;
+  accent-color: var(--gold-bright);
+  cursor: pointer;
+}
+.mixer-val {
+  min-width: 38px;
+  text-align: right;
+  font-size: 0.8rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-bright);
+}
+.mixer-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 4px;
 }
 
 /* Native <dialog> Reference Chart (Modern Web Guidance compliant) */
@@ -2521,6 +2779,20 @@ dialog::backdrop {
     height: 36px;
     border-radius: 7px;
     border-width: 2px;
+  }
+  .avatar-timer-wrap.has-timer {
+    padding: 3px;
+  }
+  .turn-timer-badge {
+    min-width: 20px;
+    height: 17px;
+    font-size: 0.62rem;
+    right: -4px;
+    bottom: -4px;
+  }
+  .trick-gain-pop {
+    font-size: 0.78rem;
+    padding: 3px 9px;
   }
   .seat-name {
     font-size: 0.72rem;
