@@ -10,6 +10,8 @@ export const HK_CHARACTERS = [
     tagline: '天下牌技，唯快不破，天九在手！',
     img: '/assets/avatars/hk_kungfu.jpg',
     fallbackEmoji: '🥋',
+    accent: '#ef4444',
+    stats: { power: 5, speed: 5, luck: 4 },
   },
   {
     id: 'hk_construction',
@@ -18,6 +20,8 @@ export const HK_CHARACTERS = [
     tagline: '落完地盤開一局，出牌夠晒力！',
     img: '/assets/avatars/hk_construction.jpg',
     fallbackEmoji: '🦺',
+    accent: '#f97316',
+    stats: { power: 5, speed: 3, luck: 4 },
   },
   {
     id: 'hk_dimsum',
@@ -26,6 +30,8 @@ export const HK_CHARACTERS = [
     tagline: '蝦餃燒賣新鮮熱辣，食糊飲茶！',
     img: '/assets/avatars/hk_dimsum.jpg',
     fallbackEmoji: '🥟',
+    accent: '#f59e0b',
+    stats: { power: 4, speed: 4, luck: 5 },
   },
   {
     id: 'hk_student',
@@ -34,6 +40,8 @@ export const HK_CHARACTERS = [
     tagline: '篤完咖喱魚蛋就嚟大殺三方！',
     img: '/assets/avatars/hk_student.jpg',
     fallbackEmoji: '🍡',
+    accent: '#ec4899',
+    stats: { power: 3, speed: 5, luck: 5 },
   },
   {
     id: 'hk_pauje',
@@ -42,6 +50,8 @@ export const HK_CHARACTERS = [
     tagline: '唔好阻住我收租同結牌！',
     img: '/assets/avatars/hk_pauje.jpg',
     fallbackEmoji: '👑',
+    accent: '#14b8a6',
+    stats: { power: 5, speed: 4, luck: 4 },
   },
   {
     id: 'hk_taxi',
@@ -50,6 +60,8 @@ export const HK_CHARACTERS = [
     tagline: '紅隧塞車都唔怕，最怕冇至尊！',
     img: '/assets/avatars/hk_taxi.jpg',
     fallbackEmoji: '🚕',
+    accent: '#dc2626',
+    stats: { power: 4, speed: 5, luck: 3 },
   },
   {
     id: 'hk_delivery',
@@ -58,6 +70,8 @@ export const HK_CHARACTERS = [
     tagline: '外賣送到！順手幫你執多幾棟！',
     img: '/assets/avatars/hk_delivery.jpg',
     fallbackEmoji: '🛵',
+    accent: '#38bdf8',
+    stats: { power: 3, speed: 5, luck: 4 },
   },
   {
     id: 'hk_liondance',
@@ -66,6 +80,8 @@ export const HK_CHARACTERS = [
     tagline: '咚咚撐！開局大吉大利！',
     img: '/assets/avatars/hk_liondance.jpg',
     fallbackEmoji: '🦁',
+    accent: '#eab308',
+    stats: { power: 4, speed: 4, luck: 5 },
   },
 ];
 
