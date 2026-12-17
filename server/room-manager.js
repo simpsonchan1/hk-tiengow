@@ -112,7 +112,7 @@ export class RoomManager {
   getLobbySnapshot() {
     const list = [];
     for (const room of this.rooms.values()) {
-      if (room.isSoloPrivate) continue;
+      if (room.isSoloPrivate || room.isPrivate) continue;
       const humanCount = room.seats.filter((s) => s && !s.isAi).length;
       if (humanCount === 0) continue;
       list.push({
@@ -132,7 +132,7 @@ export class RoomManager {
     return list;
   }
 
-  createRoom(client, { title, isSolo = false } = {}) {
+  createRoom(client, { title, isSolo = false, isPrivate = false } = {}) {
     if (client.roomCode) {
       this.leaveRoom(client, false);
     }
@@ -143,6 +143,7 @@ export class RoomManager {
       code,
       title: cleanTitle,
       isSoloPrivate: Boolean(isSolo),
+      isPrivate: Boolean(isPrivate),
       hostClientId: client.id,
       phase: 'waiting', // 'waiting' | 'playing' | 'round_over'
       seats: [null, null, null, null],
@@ -237,9 +238,9 @@ export class RoomManager {
   }
 
   quickMatch(client) {
-    // Look for an open waiting room with at least 1 empty seat
+    // Look for an open PUBLIC waiting room with at least 1 empty seat
     for (const room of this.rooms.values()) {
-      if (room.isSoloPrivate || room.phase !== 'waiting') continue;
+      if (room.isSoloPrivate || room.isPrivate || room.phase !== 'waiting') continue;
       if (room.code === client.roomCode) continue;
       const emptySeat = room.seats.findIndex((s) => s === null);
       if (emptySeat !== -1) {
@@ -939,7 +940,11 @@ export class RoomManager {
       case 'create_room': {
         if (msg.name) client.name = sanitizeText(msg.name, 16) || client.name;
         if (msg.avatar) client.avatar = normalizeAvatarId(msg.avatar);
-        this.createRoom(client, { title: msg.title, isSolo: Boolean(msg.isSolo) });
+        this.createRoom(client, {
+          title: msg.title,
+          isSolo: Boolean(msg.isSolo),
+          isPrivate: Boolean(msg.isPrivate),
+        });
         break;
       }
       case 'join_room': {
