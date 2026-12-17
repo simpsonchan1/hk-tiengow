@@ -36,7 +36,19 @@ const el = {
   closeMobileChatBtn: document.getElementById('closeMobileChatBtn'),
   toggleTileNamesBtn: document.getElementById('toggleTileNamesBtn'),
   toggleBgmBtn: document.getElementById('toggleBgmBtn'),
-  toggleSoundBtn: document.getElementById('toggleSoundBtn'),
+  openAudioMixerBtn: document.getElementById('openAudioMixerBtn'),
+  audioMixerDialog: document.getElementById('audioMixerDialog'),
+  bgmVolSlider: document.getElementById('bgmVolSlider'),
+  bgmVolVal: document.getElementById('bgmVolVal'),
+  mixerBgmToggle: document.getElementById('mixerBgmToggle'),
+  sfxVolSlider: document.getElementById('sfxVolSlider'),
+  sfxVolVal: document.getElementById('sfxVolVal'),
+  mixerSfxToggle: document.getElementById('mixerSfxToggle'),
+  voiceVolSlider: document.getElementById('voiceVolSlider'),
+  voiceVolVal: document.getElementById('voiceVolVal'),
+  mixerVoiceToggle: document.getElementById('mixerVoiceToggle'),
+  testVoiceBtn: document.getElementById('testVoiceBtn'),
+  testClackBtn: document.getElementById('testClackBtn'),
   leaveRoomBtn: document.getElementById('leaveRoomBtn'),
 
   playerNameInput: document.getElementById('playerNameInput'),
@@ -116,6 +128,14 @@ let toastTimer = null;
 let lastAnimatedSeq = 0;
 let lastBonusId = null;
 let lastRoundCompleted = 0;
+let lastDealtRoundSeq = 0;
+let isDealingRound = false;
+let dealingClearTimer = null;
+let trickSweepTimer = null;
+let serverClockOffset = 0;
+let timerRafId = null;
+let lastTimerTickSec = null;
+let scoreRollupRafId = null;
 let hintCycleIdx = 0;
 const activeBubbles = new Map(); // seat -> { text, timer }
 
@@ -169,30 +189,55 @@ renderCharacterPicker();
 el.cheatSheetBody.innerHTML = renderDockedCheatSheetHtml();
 
 // Safari light-dismiss fallback for <dialog closedby="any"> (Modern Web Guidance)
-if (!('closedBy' in HTMLDialogElement.prototype) && el.cheatSheetDialog) {
-  const outside = (e, dialog) => {
+function attachLightDismissFallback(dialog) {
+  if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return;
+  const outside = (e) => {
     const r = dialog.getBoundingClientRect();
     return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
   };
   let pressedOutside = false;
-  el.cheatSheetDialog.addEventListener('pointerdown', (e) => {
-    pressedOutside = outside(e, el.cheatSheetDialog);
+  dialog.addEventListener('pointerdown', (e) => {
+    pressedOutside = outside(e);
   });
-  el.cheatSheetDialog.addEventListener('pointerup', (e) => {
-    if (pressedOutside && outside(e, el.cheatSheetDialog)) {
-      el.cheatSheetDialog.close();
+  dialog.addEventListener('pointerup', (e) => {
+    if (pressedOutside && outside(e)) {
+      dialog.close();
     }
   });
 }
+attachLightDismissFallback(el.cheatSheetDialog);
+attachLightDismissFallback(el.audioMixerDialog);
 
-// Audio auto-unlock on first user gesture + button sync
+// Audio auto-unlock on first user gesture + Mixer UI sync
 function syncAudioButtons() {
-  el.toggleBgmBtn.setAttribute('aria-pressed', String(sound.bgmEnabled));
-  el.toggleBgmBtn.innerHTML = sound.bgmEnabled
-    ? '<span class="audio-glyph" aria-hidden="true">♫</span> <span class="btn-lbl-long">音樂：開</span>'
-    : '<span class="audio-glyph" aria-hidden="true">✕♫</span> <span class="btn-lbl-long">音樂：關</span>';
-  el.toggleSoundBtn.setAttribute('aria-pressed', String(sound.sfxEnabled));
-  el.toggleSoundBtn.textContent = sound.sfxEnabled ? '🔊 音效' : '🔇 靜音';
+  if (el.toggleBgmBtn) {
+    el.toggleBgmBtn.setAttribute('aria-pressed', String(sound.bgmEnabled));
+    el.toggleBgmBtn.innerHTML = sound.bgmEnabled
+      ? '<span class="audio-glyph" aria-hidden="true">♫</span> <span class="btn-lbl-long">Lo-Fi：開</span>'
+      : '<span class="audio-glyph" aria-hidden="true">✕♫</span> <span class="btn-lbl-long">Lo-Fi：關</span>';
+  }
+  const bgmPct = Math.round(sound.bgmVolume * 100);
+  const sfxPct = Math.round(sound.sfxVolume * 100);
+  const voicePct = Math.round(sound.voiceVolume * 100);
+
+  if (el.bgmVolSlider) el.bgmVolSlider.value = String(bgmPct);
+  if (el.bgmVolVal) el.bgmVolVal.textContent = `${bgmPct}%`;
+  if (el.mixerBgmToggle) {
+    el.mixerBgmToggle.setAttribute('aria-pressed', String(sound.bgmEnabled));
+    el.mixerBgmToggle.textContent = sound.bgmEnabled ? '開' : '關';
+  }
+  if (el.sfxVolSlider) el.sfxVolSlider.value = String(sfxPct);
+  if (el.sfxVolVal) el.sfxVolVal.textContent = `${sfxPct}%`;
+  if (el.mixerSfxToggle) {
+    el.mixerSfxToggle.setAttribute('aria-pressed', String(sound.sfxEnabled));
+    el.mixerSfxToggle.textContent = sound.sfxEnabled ? '開' : '關';
+  }
+  if (el.voiceVolSlider) el.voiceVolSlider.value = String(voicePct);
+  if (el.voiceVolVal) el.voiceVolVal.textContent = `${voicePct}%`;
+  if (el.mixerVoiceToggle) {
+    el.mixerVoiceToggle.setAttribute('aria-pressed', String(sound.voiceEnabled));
+    el.mixerVoiceToggle.textContent = sound.voiceEnabled ? '開' : '關';
+  }
 }
 sound.bindAutoUnlock(syncAudioButtons);
 syncAudioButtons();
@@ -406,6 +451,11 @@ window.visualViewport?.addEventListener('resize', syncViewportHeight, { passive:
 window.visualViewport?.addEventListener('scroll', syncViewportHeight, { passive: true });
 
 function showLobbyView() {
+  stopTurnTimerLoop();
+  if (trickSweepTimer) {
+    clearTimeout(trickSweepTimer);
+    trickSweepTimer = null;
+  }
   document.body.classList.remove('in-game');
   setMobileChatOpen(false);
   el.lobbyView.hidden = false;
@@ -459,6 +509,172 @@ function renderLobby(rooms) {
     .join('');
 }
 
+// ---------- Cantonese Character Voice Mapping ----------
+function getVoiceClipForPlay(play) {
+  if (!play || !play.faceUp || !play.combo) return null;
+  const c = play.combo;
+  if (c.isSupreme) return 'supreme';
+  if (c.isQuartet) return 'quartet';
+  if (c.type === 'MIXED_2' || c.type === 'MIXED_3_2C1M' || c.type === 'MIXED_3_1C2M') {
+    if (c.rank === 4) return 'tin_gow';
+    if (c.rank === 3) return 'dei_bat';
+    if (c.rank === 2) return 'yan_chat';
+    if (c.rank === 1) return 'woh_ng';
+  }
+  if (c.type === 'PAIR_CIVIL') {
+    if (c.rank === 11) return 'double_tin';
+    if (c.rank === 10) return 'double_dei';
+  }
+  if (play.mode === 'beat') return 'beat';
+  return null;
+}
+
+// ---------- Authoritative Turn Countdown Timer Ring Loop ----------
+function stopTurnTimerLoop() {
+  if (timerRafId) {
+    cancelAnimationFrame(timerRafId);
+    timerRafId = null;
+  }
+  lastTimerTickSec = null;
+}
+
+function updateTurnTimerFrame() {
+  if (
+    !roomState ||
+    roomState.phase !== 'playing' ||
+    roomState.trickResolving ||
+    !roomState.turnDeadline
+  ) {
+    stopTurnTimerLoop();
+    return;
+  }
+
+  const totalMs = Math.max(1000, roomState.turnDurationMs || 25000);
+  const nowServer = Date.now() + serverClockOffset;
+  const remMs = Math.max(0, roomState.turnDeadline - nowServer);
+  const ratio = Math.max(0, Math.min(1, remMs / totalMs));
+  const secs = Math.ceil(remMs / 1000);
+
+  const wrap = document.querySelector(`.avatar-timer-wrap[data-timer-seat="${roomState.turnSeat}"]`);
+  if (wrap) {
+    const progress = wrap.querySelector('.timer-progress');
+    const badge = wrap.querySelector('.turn-timer-badge');
+    if (progress) {
+      const offsetStr = ((1 - ratio) * 100).toFixed(2);
+      progress.style.strokeDashoffset = offsetStr;
+      progress.setAttribute('stroke-dashoffset', offsetStr);
+    }
+    if (badge) {
+      badge.textContent = `${secs}`;
+    }
+    wrap.classList.toggle('timer-warn', secs <= 10 && secs > 5);
+    wrap.classList.toggle('timer-urgent', secs <= 5);
+  }
+
+  // Subtle countdown tick in final 5 seconds when it's YOUR turn
+  if (roomState.turnSeat === roomState.mySeat && secs <= 5 && secs >= 1 && secs !== lastTimerTickSec) {
+    lastTimerTickSec = secs;
+    sound.playTimerTick(secs <= 3);
+  }
+
+  if (remMs > 0) {
+    timerRafId = requestAnimationFrame(updateTurnTimerFrame);
+  } else {
+    stopTurnTimerLoop();
+  }
+}
+
+function startTurnTimerLoop() {
+  stopTurnTimerLoop();
+  if (
+    roomState &&
+    roomState.phase === 'playing' &&
+    !roomState.trickResolving &&
+    roomState.turnDeadline
+  ) {
+    timerRafId = requestAnimationFrame(updateTurnTimerFrame);
+  }
+}
+
+// ---------- Trick-Sweep & +k 棟! Pop Animation ----------
+function triggerTrickSweep(state) {
+  if (trickSweepTimer) {
+    clearTimeout(trickSweepTimer);
+    trickSweepTimer = null;
+  }
+  const result = state.lastTrickResult;
+  if (!result) return;
+
+  const winnerPos = getRelativePosition(result.winnerSeat, state.mySeat);
+  const tricksGained = result.tricksGained || 1;
+  const roundNum = state.roundNumber;
+  const trickNum = state.trickNumber;
+
+  trickSweepTimer = setTimeout(() => {
+    trickSweepTimer = null;
+    if (!roomState || !roomState.trickResolving || roomState.roundNumber !== roundNum || roomState.trickNumber !== trickNum) {
+      return;
+    }
+
+    const clusters = document.querySelectorAll('#trickBoard .play-cluster');
+    if (clusters.length > 0) {
+      sound.playSweepWhoosh();
+      clusters.forEach((c) => {
+        c.classList.remove('just-played', 'from-top', 'from-bottom', 'from-left', 'from-right');
+        c.classList.add('sweeping', `sweep-to-${winnerPos}`);
+      });
+    }
+
+    const slotMap = {
+      bottom: el.seatBottom,
+      right: el.seatRight,
+      top: el.seatTop,
+      left: el.seatLeft,
+    };
+    const targetSlot = slotMap[winnerPos];
+    if (targetSlot) {
+      const pop = document.createElement('div');
+      pop.className = 'trick-gain-pop';
+      pop.textContent = `+${tricksGained} 棟！`;
+      targetSlot.appendChild(pop);
+      setTimeout(() => pop.remove(), 1100);
+    }
+  }, 720);
+}
+
+// ---------- Animated Round-End Score Rollup ----------
+function animateRoundScoreRollup() {
+  if (scoreRollupRafId) {
+    cancelAnimationFrame(scoreRollupRafId);
+    scoreRollupRafId = null;
+  }
+  const nodes = [...el.roundScoreTbody.querySelectorAll('[data-rollup-target]')];
+  if (nodes.length === 0) return;
+
+  const duration = 680;
+  const startTime = performance.now();
+
+  const step = (now) => {
+    const t = Math.min(1, (now - startTime) / duration);
+    const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
+
+    for (const node of nodes) {
+      const from = Number(node.dataset.rollupFrom || 0);
+      const target = Number(node.dataset.rollupTarget || 0);
+      const cur = Math.round(from + (target - from) * eased);
+      node.textContent = cur > 0 ? `+${cur}` : `${cur}`;
+    }
+
+    if (t < 1) {
+      scoreRollupRafId = requestAnimationFrame(step);
+    } else {
+      scoreRollupRafId = null;
+      nodes.forEach((node) => node.classList.add('rollup-done'));
+    }
+  };
+  scoreRollupRafId = requestAnimationFrame(step);
+}
+
 // ---------- Play FX Animations ----------
 function triggerPlayFx(play, actorName) {
   if (!el.playFxLayer || !play) return;
@@ -508,13 +724,40 @@ function triggerPlayFx(play, actorName) {
 function onRoomState(state) {
   const prevState = roomState;
   roomState = state;
+  if (typeof state.serverNow === 'number') {
+    serverClockOffset = state.serverNow - Date.now();
+  }
   showGameView();
 
   if (!prevState || prevState.code !== state.code) {
     lastAnimatedSeq = 0;
+    lastDealtRoundSeq = 0;
+    lastRoundCompleted = 0;
+  }
+
+  // Trigger round-start 8-tile dealing fan animation + sequential bone clicks
+  if (
+    state.phase === 'playing' &&
+    state.roundSeq &&
+    state.roundSeq !== lastDealtRoundSeq &&
+    state.myHand?.length === 8 &&
+    state.trickNumber === 1 &&
+    state.trickPlays.length === 0
+  ) {
+    lastDealtRoundSeq = state.roundSeq;
+    isDealingRound = true;
+    if (dealingClearTimer) clearTimeout(dealingClearTimer);
+    for (let i = 0; i < 8; i++) {
+      setTimeout(() => sound.playDealTick(i), i * 58);
+    }
+    dealingClearTimer = setTimeout(() => {
+      isDealingRound = false;
+      dealingClearTimer = null;
+    }, 920);
   }
 
   let newlyPlayedSeq = null;
+  let justFinishedRound = false;
   if (state.phase === 'playing' && state.trickPlays.length > 0) {
     const latest = state.trickPlays[state.trickPlays.length - 1];
     if (latest && latest.seq && latest.seq > lastAnimatedSeq) {
@@ -522,11 +765,20 @@ function onRoomState(state) {
       lastAnimatedSeq = latest.seq;
       if (latest.faceUp) sound.playTileClack();
       else sound.playDiscardThud();
-      const actorName = state.seats[latest.seat]?.name || '玩家';
+
+      const actorSeat = state.seats[latest.seat];
+      const actorName = actorSeat?.name || '玩家';
       triggerPlayFx(latest, actorName);
+
+      // Punchy Cantonese character voice line on signature plays!
+      const voiceKey = getVoiceClipForPlay(latest);
+      if (voiceKey) {
+        sound.playVoice(voiceKey, actorSeat?.avatar);
+      }
     }
     if (state.trickResolving && !prevState?.trickResolving) {
       sound.playTrickWin();
+      triggerTrickSweep(state);
     }
     if (state.lastBonusEvent && state.lastBonusEvent.id !== lastBonusId) {
       lastBonusId = state.lastBonusEvent.id;
@@ -534,7 +786,15 @@ function onRoomState(state) {
     }
   } else if (state.phase === 'round_over' && state.roundNumber !== lastRoundCompleted) {
     lastRoundCompleted = state.roundNumber;
+    justFinishedRound = true;
     sound.playFanfare();
+    const winnerAvatar = state.lastRoundSummary?.players?.[state.lastRoundSummary.winnerSeat]?.avatar;
+    setTimeout(() => sound.playVoice('win_round', winnerAvatar), 280);
+  }
+
+  if (!state.trickResolving && trickSweepTimer) {
+    clearTimeout(trickSweepTimer);
+    trickSweepTimer = null;
   }
 
   const handIds = new Set(state.myHand.map((t) => t.id));
@@ -554,10 +814,11 @@ function onRoomState(state) {
 
   renderSeats(state);
   renderTrickBoard(state, newlyPlayedSeq);
-  renderOverlays(state);
+  renderOverlays(state, justFinishedRound);
   renderSpecialHandBanner(state);
   renderMyHand(state);
   renderActionBar(state);
+  startTurnTimerLoop();
 
   if (!prevState || prevState.code !== state.code) {
     el.chatMessages.innerHTML = '';
@@ -595,6 +856,7 @@ function renderSeats(state) {
     }
 
     const isTurn = state.phase === 'playing' && !state.trickResolving && state.turnSeat === s;
+    const hasTimer = isTurn && Boolean(state.turnDeadline);
     const isBanker = state.phase !== 'waiting' && state.bankerSeat === s;
     const isMe = s === state.mySeat;
     const scoreCls = seatObj.score > 0 ? 'pos' : seatObj.score < 0 ? 'neg' : '';
@@ -607,11 +869,27 @@ function renderSeats(state) {
     const bubble = activeBubbles.get(s);
     const bubbleHtml = bubble ? `<div class="seat-bubble">${escapeHtml(bubble.text)}</div>` : '';
 
+    const timerInitSecs = hasTimer
+      ? Math.max(1, Math.ceil((state.turnDeadline - (Date.now() + serverClockOffset)) / 1000))
+      : '';
+    const avatarWrapHtml = `
+      <div class="avatar-timer-wrap ${hasTimer ? 'has-timer' : ''}" data-timer-seat="${s}">
+        ${renderAvatarImg(seatObj.avatar, isMe ? 'lg-me' : '')}
+        ${hasTimer ? `
+          <svg class="turn-timer-svg" viewBox="0 0 100 100" aria-hidden="true">
+            <rect class="timer-track" x="3.5" y="3.5" width="93" height="93" rx="18" ry="18" />
+            <rect class="timer-progress" x="3.5" y="3.5" width="93" height="93" rx="18" ry="18" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0" />
+          </svg>
+          <span class="turn-timer-badge" aria-live="off">${timerInitSecs}</span>
+        ` : ''}
+      </div>
+    `;
+
     slot.innerHTML = `
       <div class="seat-card ${isTurn ? 'is-turn' : ''} ${isMe ? 'is-me' : ''}" data-seat="${s}">
         ${bubbleHtml}
         <div class="seat-header-line">
-          ${renderAvatarImg(seatObj.avatar, isMe ? 'lg-me' : '')}
+          ${avatarWrapHtml}
           <div class="seat-name-row">
             <span class="seat-name">${escapeHtml(seatObj.name)}${isMe ? ' (你)' : ''}</span>
             ${isBanker ? '<span class="banker-chip">莊</span>' : ''}
@@ -715,7 +993,7 @@ function renderTrickBoard(state, newlyPlayedSeq = null) {
   }
 }
 
-function renderOverlays(state) {
+function renderOverlays(state, animateRollup = false) {
   if (state.phase === 'waiting') {
     el.waitingOverlay.hidden = false;
     el.roundOverOverlay.hidden = true;
@@ -753,18 +1031,24 @@ function renderOverlays(state) {
         const isB = row.seat === sum.bankerSeat;
         const deltaStr = row.delta > 0 ? `+${row.delta}` : `${row.delta}`;
         const deltaCls = row.delta > 0 ? 'delta-pos' : row.delta < 0 ? 'delta-neg' : '';
+        const prevTot = p.totalScore - row.delta;
         const totStr = p.totalScore > 0 ? `+${p.totalScore}` : `${p.totalScore}`;
+        const prevTotStr = prevTot > 0 ? `+${prevTot}` : `${prevTot}`;
         return `
           <tr class="${isW ? 'winner-row' : ''}">
             <td>${renderAvatarImg(p.avatar, 'md')} ${escapeHtml(p.name)} ${isB ? '<span class="banker-chip">莊</span>' : ''}</td>
             <td><strong>${row.tricks} 棟</strong></td>
             <td>${escapeHtml(row.role)}</td>
-            <td class="${deltaCls}">${deltaStr}</td>
-            <td><strong>${totStr}</strong></td>
+            <td class="${deltaCls}"><span ${animateRollup ? `data-rollup-from="0" data-rollup-target="${row.delta}"` : ''}>${animateRollup ? '0' : deltaStr}</span></td>
+            <td><strong ${animateRollup ? `data-rollup-from="${prevTot}" data-rollup-target="${p.totalScore}"` : ''}>${animateRollup ? prevTotStr : totStr}</strong></td>
           </tr>
         `;
       })
       .join('');
+
+    if (animateRollup) {
+      animateRoundScoreRollup();
+    }
 
     const nextBanker = sum.players[sum.nextBankerSeat];
     const nextMult = sum.nextBankerStreak + 2;
@@ -819,8 +1103,9 @@ function renderMyHand(state) {
   }
 
   const isMyTurn = state.turnSeat === state.mySeat && !state.trickResolving;
+  const dealCls = isDealingRound ? 'dealing' : '';
   el.myHandContainer.innerHTML = state.myHand
-    .map((tile) => {
+    .map((tile, idx) => {
       const sel = selectedTileIds.has(tile.id);
       const shortTag = tile.code === 'm6_24'
         ? '大頭六'
@@ -830,7 +1115,8 @@ function renderMyHand(state) {
       return `
         <button
           type="button"
-          class="hand-tile-btn ${sel ? 'selected' : ''}"
+          class="hand-tile-btn ${sel ? 'selected' : ''} ${dealCls}"
+          style="--deal-idx:${idx}"
           data-tile-id="${tile.id}"
           aria-pressed="${sel}"
           aria-label="${escapeHtml(tile.fullName)}（${tile.suit === 'civil' ? '文子' : '武子'}）"
@@ -1041,9 +1327,44 @@ el.toggleBgmBtn.addEventListener('click', () => {
   syncAudioButtons();
 });
 
-el.toggleSoundBtn.addEventListener('click', () => {
+el.openAudioMixerBtn?.addEventListener('click', () => {
+  sound.ensureCtx();
+  syncAudioButtons();
+  if (el.audioMixerDialog && !el.audioMixerDialog.open) {
+    el.audioMixerDialog.showModal();
+  }
+});
+
+el.mixerBgmToggle?.addEventListener('click', () => {
+  sound.setBgmEnabled(!sound.bgmEnabled);
+  syncAudioButtons();
+});
+el.mixerSfxToggle?.addEventListener('click', () => {
   sound.setSfxEnabled(!sound.sfxEnabled);
   syncAudioButtons();
+});
+el.mixerVoiceToggle?.addEventListener('click', () => {
+  sound.setVoiceEnabled(!sound.voiceEnabled);
+  syncAudioButtons();
+});
+
+el.bgmVolSlider?.addEventListener('input', (e) => {
+  sound.setBgmVolume(Number(e.target.value) / 100);
+});
+el.sfxVolSlider?.addEventListener('input', (e) => {
+  sound.setSfxVolume(Number(e.target.value) / 100);
+});
+el.voiceVolSlider?.addEventListener('input', (e) => {
+  sound.setVoiceVolume(Number(e.target.value) / 100);
+});
+
+el.testVoiceBtn?.addEventListener('click', () => {
+  sound.ensureCtx();
+  sound.playVoice('supreme', myAvatar);
+});
+el.testClackBtn?.addEventListener('click', () => {
+  sound.ensureCtx();
+  sound.playTileClack();
 });
 
 el.copyInviteBtn.addEventListener('click', copyInviteLink);

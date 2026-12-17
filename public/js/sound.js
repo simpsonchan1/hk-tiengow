@@ -1,49 +1,121 @@
 /**
- * Cantonese Parlor Audio Engine (Web Audio API — zero external audio dependencies)
- * Includes:
- *   1. Warm Cantonese Pentatonic Tea-House BGM (古箏/琵琶五聲音階背景音樂)
- *   2. Crisp, punchy bone-domino clack, discard slide, trick chime, and 至尊/四大 fanfare SFX
- *   3. Automatic browser AudioContext unlock on first user interaction
+ * Mastered Hong Kong Midnight Lo-Fi Audio Engine + Cantonese Character Voice System
+ * Features:
+ *   1. Studio mastering bus (DynamicsCompressor + warm tape lowpass + algorithmic room reverb)
+ *   2. Hong Kong Lo-Fi BGM: Rhodes 9th chords, warm sub-bass, swung dusty drums, subtle vinyl rain,
+ *      and sparse Cantonese pentatonic lead phrases (~78 BPM)
+ *   3. Automatic BGM ducking when Cantonese voice callouts play
+ *   4. Pre-cached .m4a Cantonese character voice clips with per-character pitch tuning
+ *   5. Tactile bone-domino clack, dealing flick, trick-sweep whoosh, timer tick, and fanfare SFX
+ *   6. Independent persistent volume & toggle controls for BGM, SFX, and Voice
  */
 
-// C-major / Cantonese Guangdong pentatonic melody (Hz): C4, D4, E4, G4, A4, C5, D5, E5, G5
-const NOTE = {
-  G3: 196.0, A3: 220.0, C4: 261.63, D4: 293.66, E4: 329.63,
-  G4: 392.0, A4: 440.0, C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99,
+const VOICE_CLIPS = {
+  tin_gow: { url: '/assets/voices/tin_gow.m4a', fallbackText: '天九！' },
+  dei_bat: { url: '/assets/voices/dei_bat.m4a', fallbackText: '地八！' },
+  yan_chat: { url: '/assets/voices/yan_chat.m4a', fallbackText: '人七！' },
+  woh_ng: { url: '/assets/voices/woh_ng.m4a', fallbackText: '和五！' },
+  supreme: { url: '/assets/voices/supreme.m4a', fallbackText: '至尊無敵！山雞出動！' },
+  quartet: { url: '/assets/voices/quartet.m4a', fallbackText: '賀四大！大殺三方！' },
+  double_tin: { url: '/assets/voices/double_tin.m4a', fallbackText: '雙天！' },
+  double_dei: { url: '/assets/voices/double_dei.m4a', fallbackText: '雙地！' },
+  beat: { url: '/assets/voices/beat.m4a', fallbackText: '壓大！' },
+  win_round: { url: '/assets/voices/win_round.m4a', fallbackText: '結牌贏咗！多謝老闆！' },
 };
 
-// Relaxing 32-step nostalgic Hong Kong tea-house melody (inspired by Guangdong folk pentatonic phrasing)
-const MELODY_SEQ = [
-  NOTE.E5, null, NOTE.G5, NOTE.E5, NOTE.D5, null, NOTE.C5, NOTE.A4,
-  NOTE.G4, null, NOTE.A4, NOTE.C5, NOTE.D5, null, null, null,
-  NOTE.E5, NOTE.D5, NOTE.C5, NOTE.A4, NOTE.G4, null, NOTE.E4, NOTE.G4,
-  NOTE.A4, null, NOTE.G4, NOTE.E4, NOTE.D4, null, NOTE.C4, null,
-  NOTE.C5, null, NOTE.D5, NOTE.E5, NOTE.G5, null, NOTE.E5, NOTE.D5,
-  NOTE.C5, NOTE.A4, NOTE.G4, NOTE.A4, NOTE.C5, null, null, null,
-  NOTE.A4, NOTE.C5, NOTE.D5, NOTE.E5, NOTE.D5, null, NOTE.C5, NOTE.A4,
-  NOTE.G4, null, NOTE.A4, NOTE.G4, NOTE.E4, null, NOTE.C4, null,
+// Distinct character vocal timbre via subtle playbackRate tuning
+const CHAR_VOICE_RATE = {
+  hk_construction: 0.86, // 地盤佬 — deep rugged
+  hk_taxi: 0.89,         // 的士大佬 — laid-back deeper tone
+  hk_kungfu: 0.93,       // 功夫雀聖 — cool composed
+  hk_pauje: 0.96,        // 包租婆 — bold commanding
+  hk_delivery: 0.99,     // 外賣仔 — punchy energetic
+  hk_liondance: 1.02,    // 醒獅少年 — bright youthful
+  hk_dimsum: 1.05,       // 點心阿姐 — warm cheerful
+  hk_student: 1.11,      // 魚蛋妹 — lively bright
+};
+
+// MIDI note helper -> Hz
+function midi(n) {
+  return 440 * Math.pow(2, (n - 69) / 12);
+}
+
+// 8-bar Hong Kong late-night neon lounge chord progression (MIDI notes)
+const LOFI_PROGRESSION = [
+  { root: 41, chord: [53, 57, 60, 64, 67] }, // Bar 0: Fmaj9
+  { root: 40, chord: [52, 55, 59, 62, 67] }, // Bar 1: Em7(add11)
+  { root: 38, chord: [50, 53, 57, 60, 64] }, // Bar 2: Dm9
+  { root: 36, chord: [48, 52, 55, 59, 62] }, // Bar 3: Cmaj9
+  { root: 45, chord: [57, 60, 64, 67, 71] }, // Bar 4: Am9
+  { root: 38, chord: [50, 53, 57, 60, 64] }, // Bar 5: Dm9
+  { root: 43, chord: [55, 59, 62, 65, 69] }, // Bar 6: G13
+  { root: 36, chord: [48, 52, 55, 59, 64] }, // Bar 7: Cmaj7 (warm home)
 ];
 
-const BASS_SEQ = [
-  NOTE.C4, null, null, null, NOTE.G3, null, null, null,
-  NOTE.G3, null, null, null, NOTE.A3, null, null, null,
-  NOTE.A3, null, null, null, NOTE.G3, null, null, null,
-  NOTE.A3, null, null, null, NOTE.C4, null, null, null,
-  NOTE.C4, null, null, null, NOTE.G3, null, null, null,
-  NOTE.A3, null, null, null, NOTE.C4, null, null, null,
-  NOTE.A3, null, null, null, NOTE.G3, null, null, null,
-  NOTE.G3, null, null, null, NOTE.C4, null, null, null,
-];
+// Sparse Cantonese C-major pentatonic lead phrases (MIDI notes across 8 bars x 16 steps = 128 steps)
+// Lots of open space so it feels chill, nostalgic, and never repetitive on stream
+const PENTATONIC_LEAD = {
+  2: 76, 6: 79, 10: 76, 14: 74,
+  18: 72, 24: 69,
+  34: 72, 38: 74, 42: 76, 46: 74,
+  50: 72, 58: 67,
+  66: 76, 70: 79, 74: 81, 78: 79,
+  82: 76, 86: 74, 90: 72,
+  98: 74, 102: 76, 106: 74, 110: 72,
+  114: 67, 120: 72,
+};
+
+function readBoolPref(key, fallback) {
+  try {
+    const val = localStorage.getItem(key);
+    if (val === null) return fallback;
+    return val === '1';
+  } catch {
+    return fallback;
+  }
+}
+
+function readNumPref(key, fallback) {
+  try {
+    const val = Number(localStorage.getItem(key));
+    if (Number.isFinite(val) && val >= 0 && val <= 1) return val;
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 class SoundEngine {
   constructor() {
-    this.sfxEnabled = true;
-    this.bgmEnabled = true;
+    this.bgmEnabled = readBoolPref('tg_bgm_on', true);
+    this.sfxEnabled = readBoolPref('tg_sfx_on', true);
+    this.voiceEnabled = readBoolPref('tg_voice_on', true);
+
+    this.bgmVolume = readNumPref('tg_bgm_vol', 0.72);
+    this.sfxVolume = readNumPref('tg_sfx_vol', 0.85);
+    this.voiceVolume = readNumPref('tg_voice_vol', 0.95);
+
     this.ctx = null;
+    this.masterComp = null;
+    this.bgmBus = null;
+    this.bgmDuck = null;
+    this.bgmFilter = null;
+    this.reverbSend = null;
+    this.sfxBus = null;
+    this.voiceBus = null;
+    this.noiseBuffer = null;
+    this.vinylNode = null;
+    this.vinylGain = null;
+
     this.bgmTimer = null;
     this.bgmStep = 0;
     this.unlocked = false;
     this.onStateChange = null;
+
+    this.voiceCache = new Map();
+    this.voiceLoading = new Map();
+    this.currentVoiceSource = null;
+    this.voicesPrewarmed = false;
   }
 
   ensureCtx() {
@@ -51,11 +123,13 @@ class SoundEngine {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
+        this.setupMasterGraph(this.ctx);
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().then(() => {
         this.unlocked = true;
+        this.prewarmVoices();
         if (this.bgmEnabled && !this.bgmTimer) {
           this.startBgmLoop();
         }
@@ -63,13 +137,96 @@ class SoundEngine {
       }).catch(() => {});
     } else if (this.ctx && this.ctx.state === 'running') {
       this.unlocked = true;
+      this.prewarmVoices();
     }
     return this.ctx;
   }
 
-  /**
-   * Call once on page load to unlock audio seamlessly on the very first click/keydown.
-   */
+  setupMasterGraph(ctx) {
+    // Master glue compressor -> destination
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16;
+    comp.knee.value = 18;
+    comp.ratio.value = 3.2;
+    comp.attack.value = 0.008;
+    comp.release.value = 0.18;
+    comp.connect(ctx.destination);
+    this.masterComp = comp;
+
+    // Shared 2-second white noise buffer (for drums, vinyl crackle, bone slap transient)
+    const sampleRate = ctx.sampleRate;
+    const len = sampleRate * 2;
+    const noiseBuf = ctx.createBuffer(1, len, sampleRate);
+    const ch = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = Math.random() * 2 - 1;
+    }
+    this.noiseBuffer = noiseBuf;
+
+    // Warm Lo-Fi BGM Bus: bgmFilter -> bgmDuck -> bgmBus -> masterComp
+    this.bgmBus = ctx.createGain();
+    this.bgmDuck = ctx.createGain();
+    this.bgmDuck.gain.value = 1.0;
+
+    this.bgmFilter = ctx.createBiquadFilter();
+    this.bgmFilter.type = 'lowpass';
+    this.bgmFilter.frequency.value = 3100;
+    this.bgmFilter.Q.value = 0.65;
+
+    // Subtle procedural room reverb for lush Hong Kong lounge depth
+    const convolver = ctx.createConvolver();
+    const irLen = Math.floor(sampleRate * 1.35);
+    const irBuf = ctx.createBuffer(2, irLen, sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const data = irBuf.getChannelData(c);
+      for (let i = 0; i < irLen; i++) {
+        const decay = Math.pow(1 - i / irLen, 2.7);
+        data[i] = (Math.random() * 2 - 1) * decay * 0.45;
+      }
+    }
+    convolver.buffer = irBuf;
+
+    this.reverbSend = ctx.createGain();
+    this.reverbSend.gain.value = 0.24;
+
+    this.bgmFilter.connect(this.bgmDuck);
+    this.bgmFilter.connect(this.reverbSend);
+    this.reverbSend.connect(convolver);
+    convolver.connect(this.bgmDuck);
+    this.bgmDuck.connect(this.bgmBus);
+    this.bgmBus.connect(comp);
+
+    // SFX Bus
+    this.sfxBus = ctx.createGain();
+    this.sfxBus.connect(comp);
+
+    // Voice Bus with slight presence shelf so Cantonese callouts cut cleanly through Lo-Fi
+    const voicePresence = ctx.createBiquadFilter();
+    voicePresence.type = 'highshelf';
+    voicePresence.frequency.value = 2600;
+    voicePresence.gain.value = 3.2;
+
+    this.voiceBus = ctx.createGain();
+    this.voiceBus.connect(voicePresence);
+    voicePresence.connect(comp);
+
+    this.applyGains();
+  }
+
+  applyGains() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (this.bgmBus) {
+      this.bgmBus.gain.setTargetAtTime(this.bgmEnabled ? this.bgmVolume : 0, now, 0.04);
+    }
+    if (this.sfxBus) {
+      this.sfxBus.gain.setTargetAtTime(this.sfxEnabled ? this.sfxVolume : 0, now, 0.02);
+    }
+    if (this.voiceBus) {
+      this.voiceBus.gain.setTargetAtTime(this.voiceEnabled ? this.voiceVolume : 0, now, 0.02);
+    }
+  }
+
   bindAutoUnlock(onStateChange) {
     this.onStateChange = onStateChange;
     const unlock = () => {
@@ -77,6 +234,7 @@ class SoundEngine {
       if (ctx) {
         ctx.resume().then(() => {
           this.unlocked = true;
+          this.prewarmVoices();
           if (this.bgmEnabled && !this.bgmTimer) {
             this.startBgmLoop();
           }
@@ -90,14 +248,16 @@ class SoundEngine {
     window.addEventListener('keydown', unlock, { passive: true });
   }
 
+  // ---------- Volume & Toggle Controls ----------
   setBgmEnabled(flag) {
     this.bgmEnabled = Boolean(flag);
+    try { localStorage.setItem('tg_bgm_on', this.bgmEnabled ? '1' : '0'); } catch {}
     if (this.bgmEnabled) {
       const ctx = this.ensureCtx();
-      if (ctx && ctx.state === 'running') {
-        this.startBgmLoop();
-      }
+      this.applyGains();
+      if (ctx && ctx.state === 'running') this.startBgmLoop();
     } else {
+      this.applyGains();
       this.stopBgmLoop();
     }
     this.onStateChange?.();
@@ -105,26 +265,150 @@ class SoundEngine {
 
   setSfxEnabled(flag) {
     this.sfxEnabled = Boolean(flag);
+    try { localStorage.setItem('tg_sfx_on', this.sfxEnabled ? '1' : '0'); } catch {}
     if (this.sfxEnabled) this.ensureCtx();
+    this.applyGains();
     this.onStateChange?.();
+  }
+
+  setVoiceEnabled(flag) {
+    this.voiceEnabled = Boolean(flag);
+    try { localStorage.setItem('tg_voice_on', this.voiceEnabled ? '1' : '0'); } catch {}
+    if (this.voiceEnabled) {
+      this.ensureCtx();
+      this.prewarmVoices();
+    }
+    this.applyGains();
+    this.onStateChange?.();
+  }
+
+  setBgmVolume(val) {
+    this.bgmVolume = Math.max(0, Math.min(1, Number(val) || 0));
+    try { localStorage.setItem('tg_bgm_vol', String(this.bgmVolume)); } catch {}
+    if (this.bgmVolume > 0 && !this.bgmEnabled) this.bgmEnabled = true;
+    this.applyGains();
+    this.onStateChange?.();
+  }
+
+  setSfxVolume(val) {
+    this.sfxVolume = Math.max(0, Math.min(1, Number(val) || 0));
+    try { localStorage.setItem('tg_sfx_vol', String(this.sfxVolume)); } catch {}
+    if (this.sfxVolume > 0 && !this.sfxEnabled) this.sfxEnabled = true;
+    this.applyGains();
+    this.onStateChange?.();
+  }
+
+  setVoiceVolume(val) {
+    this.voiceVolume = Math.max(0, Math.min(1, Number(val) || 0));
+    try { localStorage.setItem('tg_voice_vol', String(this.voiceVolume)); } catch {}
+    if (this.voiceVolume > 0 && !this.voiceEnabled) this.voiceEnabled = true;
+    this.applyGains();
+    this.onStateChange?.();
+  }
+
+  // ---------- Mastered Hong Kong Midnight Lo-Fi Sequencer ----------
+  startVinylBed() {
+    if (!this.ctx || !this.bgmFilter || this.vinylNode) return;
+    const ctx = this.ctx;
+    const sampleRate = ctx.sampleRate;
+    const len = sampleRate * 4;
+    const buf = ctx.createBuffer(1, len, sampleRate);
+    const data = buf.getChannelData(0);
+    // Warm pink-ish room hiss + occasional gentle vinyl crackle ticks
+    let b0 = 0; let b1 = 0; let b2 = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.950 * b2 + white * 0.048;
+      let s = (b0 + b1 + b2) * 0.14;
+      if (Math.random() < 0.00022) {
+        s += (Math.random() * 2 - 1) * 0.65;
+      }
+      data[i] = s;
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'bandpass';
+    hp.frequency.value = 1850;
+    hp.Q.value = 0.55;
+
+    const g = ctx.createGain();
+    g.gain.value = 0.032;
+
+    src.connect(hp);
+    hp.connect(g);
+    g.connect(this.bgmFilter);
+    src.start();
+
+    this.vinylNode = src;
+    this.vinylGain = g;
+  }
+
+  stopVinylBed() {
+    if (this.vinylNode) {
+      try { this.vinylNode.stop(); } catch {}
+      this.vinylNode.disconnect();
+      this.vinylNode = null;
+    }
+    if (this.vinylGain) {
+      this.vinylGain.disconnect();
+      this.vinylGain = null;
+    }
   }
 
   startBgmLoop() {
     if (this.bgmTimer || !this.bgmEnabled) return;
-    const stepMs = 340; // relaxed Hong Kong tea-house tempo (~88 BPM eighth notes)
+    this.startVinylBed();
+    const sixteenthMs = 192; // ~78.1 BPM chill Hong Kong midnight lo-fi
+
     this.bgmTimer = setInterval(() => {
       if (!this.bgmEnabled || !this.ctx || this.ctx.state !== 'running') return;
-      const idx = this.bgmStep % MELODY_SEQ.length;
-      const melodyFreq = MELODY_SEQ[idx];
-      const bassFreq = BASS_SEQ[idx];
+      const step = this.bgmStep % 128;
+      const bar = Math.floor(step / 16);
+      const beatStep = step % 16;
+      const swingSec = (beatStep % 2 === 1) ? 0.022 : 0;
+      const t = this.ctx.currentTime + 0.025 + swingSec;
+      const chordObj = LOFI_PROGRESSION[bar];
 
-      if (melodyFreq) this.playGuzhengPluck(melodyFreq, 0.095, 0.72);
-      if (bassFreq) this.playWarmPad(bassFreq / 2, 0.055, 1.25);
-      // Soft bamboo woodblock pulse on gentle beats
-      if (idx % 4 === 0) this.playWoodblockTick(idx % 8 === 0 ? 740 : 580, 0.028);
+      // 1. Lush Rhodes Electric Piano chord strum on downbeat & soft syncopated re-voicing
+      if (beatStep === 0) {
+        this.playRhodesChord(chordObj.chord, t, 2.55, 0.056);
+      } else if (beatStep === 10 && bar % 2 === 1) {
+        this.playRhodesChord(chordObj.chord.slice(1), t, 1.05, 0.032);
+      }
+
+      // 2. Warm Lo-Fi Sub-Bass on downbeat and groovy pickup
+      if (beatStep === 0) {
+        this.playSubBass(midi(chordObj.root), t, 1.45, 0.145);
+      } else if (beatStep === 10) {
+        this.playSubBass(midi(chordObj.root + 7), t, 0.72, 0.095);
+      }
+
+      // 3. Laid-back Swung Lo-Fi Drum Kit
+      if (beatStep === 0 || beatStep === 10 || (beatStep === 7 && bar % 2 === 0)) {
+        this.playLofiKick(t, beatStep === 0 ? 0.24 : 0.16);
+      }
+      if (beatStep === 4 || beatStep === 12) {
+        this.playLofiSnare(t, 0.115);
+      }
+      if (beatStep % 2 === 0) {
+        const accent = beatStep % 4 === 0 ? 0.032 : 0.021;
+        this.playLofiHat(t, accent);
+      }
+
+      // 4. Sparse Cantonese Pentatonic Lead (Guzheng/Vibraphone hybrid floating above chords)
+      const leadMidi = PENTATONIC_LEAD[step];
+      if (leadMidi) {
+        this.playPentatonicBell(midi(leadMidi), t, 1.1, 0.058);
+      }
 
       this.bgmStep += 1;
-    }, stepMs);
+    }, sixteenthMs);
   }
 
   stopBgmLoop() {
@@ -132,172 +416,448 @@ class SoundEngine {
       clearInterval(this.bgmTimer);
       this.bgmTimer = null;
     }
+    this.stopVinylBed();
   }
 
-  playGuzhengPluck(freq, peakGain = 0.09, duration = 0.7) {
+  playRhodesChord(midiNotes, startTime, duration, noteGain) {
     const ctx = this.ctx;
-    if (!ctx) return;
-    const now = ctx.currentTime;
+    if (!ctx || !this.bgmFilter) return;
 
-    // Plucked string: fundamental triangle + soft 2nd harmonic sine
-    const osc1 = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const filter = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
+    midiNotes.forEach((n, idx) => {
+      const t = startTime + idx * 0.026; // gentle human rolled chord strum
+      const freq = midi(n);
+      // Slight vintage tape pitch drift (-3 to +3 cents)
+      const detune = (Math.random() - 0.5) * 6;
 
-    osc1.type = 'triangle';
-    osc1.frequency.setValueAtTime(freq, now);
-    osc2.type = 'sine';
-    osc2.frequency.setValueAtTime(freq * 2, now);
+      // Warm sine body + soft Rhodes bell tine (3rd harmonic)
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const g1 = ctx.createGain();
+      const g2 = ctx.createGain();
 
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(2400, now);
-    filter.frequency.exponentialRampToValueAtTime(620, now + duration);
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, t);
+      osc1.detune.setValueAtTime(detune, t);
 
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(peakGain, now + 0.014);
-    gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(freq * 2, t);
+      osc2.detune.setValueAtTime(detune * 1.4, t);
 
-    osc1.connect(filter);
-    osc2.connect(filter);
-    filter.connect(gain).connect(ctx.destination);
+      g1.gain.setValueAtTime(0.0005, t);
+      g1.gain.linearRampToValueAtTime(noteGain, t + 0.025);
+      g1.gain.exponentialRampToValueAtTime(0.0008, t + duration);
 
-    osc1.start(now);
-    osc2.start(now);
-    osc1.stop(now + duration + 0.02);
-    osc2.stop(now + duration + 0.02);
+      g2.gain.setValueAtTime(0.0005, t);
+      g2.gain.linearRampToValueAtTime(noteGain * 0.24, t + 0.012);
+      g2.gain.exponentialRampToValueAtTime(0.0005, t + 0.34);
+
+      osc1.connect(g1).connect(this.bgmFilter);
+      osc2.connect(g2).connect(this.bgmFilter);
+
+      osc1.start(t);
+      osc2.start(t);
+      osc1.stop(t + duration + 0.04);
+      osc2.stop(t + 0.38);
+    });
   }
 
-  playWarmPad(freq, peakGain = 0.05, duration = 1.2) {
+  playSubBass(freq, startTime, duration, peakGain) {
     const ctx = this.ctx;
-    if (!ctx) return;
-    const now = ctx.currentTime;
+    if (!ctx || !this.bgmFilter) return;
     const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(peakGain, now + 0.08);
-    gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + duration + 0.03);
+    const lp = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, startTime);
+
+    lp.type = 'lowpass';
+    lp.frequency.value = 260;
+
+    g.gain.setValueAtTime(0.001, startTime);
+    g.gain.linearRampToValueAtTime(peakGain, startTime + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+    osc.connect(lp).connect(g).connect(this.bgmFilter);
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.03);
   }
 
-  playWoodblockTick(freq = 640, peakGain = 0.028) {
+  playLofiKick(startTime, peakGain) {
     const ctx = this.ctx;
-    if (!ctx) return;
-    const now = ctx.currentTime;
+    if (!ctx || !this.bgmFilter) return;
     const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+    const g = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, now);
-    osc.frequency.exponentialRampToValueAtTime(freq * 0.65, now + 0.045);
-    gain.gain.setValueAtTime(peakGain, now);
-    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.05);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.055);
+    osc.frequency.setValueAtTime(118, startTime);
+    osc.frequency.exponentialRampToValueAtTime(42, startTime + 0.13);
+
+    g.gain.setValueAtTime(0.001, startTime);
+    g.gain.linearRampToValueAtTime(peakGain, startTime + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0008, startTime + 0.22);
+
+    osc.connect(g).connect(this.bgmFilter);
+    osc.start(startTime);
+    osc.stop(startTime + 0.24);
   }
 
-  // ---------- Game Sound Effects ----------
+  playLofiSnare(startTime, peakGain) {
+    const ctx = this.ctx;
+    if (!ctx || !this.bgmFilter || !this.noiseBuffer) return;
+    // Dusty filtered brush snare
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1450;
+    bp.Q.value = 0.9;
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(peakGain, startTime);
+    g.gain.exponentialRampToValueAtTime(0.001, startTime + 0.13);
+
+    src.connect(bp).connect(g).connect(this.bgmFilter);
+    src.start(startTime, Math.random() * 0.8, 0.15);
+
+    // Subtle warm body thump
+    const body = ctx.createOscillator();
+    const bg = ctx.createGain();
+    body.type = 'triangle';
+    body.frequency.setValueAtTime(195, startTime);
+    body.frequency.exponentialRampToValueAtTime(110, startTime + 0.06);
+    bg.gain.setValueAtTime(peakGain * 0.55, startTime);
+    bg.gain.exponentialRampToValueAtTime(0.001, startTime + 0.07);
+    body.connect(bg).connect(this.bgmFilter);
+    body.start(startTime);
+    body.stop(startTime + 0.08);
+  }
+
+  playLofiHat(startTime, peakGain) {
+    const ctx = this.ctx;
+    if (!ctx || !this.bgmFilter || !this.noiseBuffer) return;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 5200;
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(peakGain, startTime);
+    g.gain.exponentialRampToValueAtTime(0.0005, startTime + 0.045);
+
+    src.connect(hp).connect(g).connect(this.bgmFilter);
+    src.start(startTime, Math.random() * 1.2, 0.055);
+  }
+
+  playPentatonicBell(freq, startTime, duration, peakGain) {
+    const ctx = this.ctx;
+    if (!ctx || !this.bgmFilter) return;
+    const osc = ctx.createOscillator();
+    const harm = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, startTime);
+    harm.type = 'sine';
+    harm.frequency.setValueAtTime(freq * 2, startTime);
+
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2200, startTime);
+    lp.frequency.exponentialRampToValueAtTime(680, startTime + duration);
+
+    g.gain.setValueAtTime(0.0008, startTime);
+    g.gain.linearRampToValueAtTime(peakGain, startTime + 0.016);
+    g.gain.exponentialRampToValueAtTime(0.0006, startTime + duration);
+
+    osc.connect(lp);
+    harm.connect(lp);
+    lp.connect(g).connect(this.bgmFilter);
+
+    osc.start(startTime);
+    harm.start(startTime);
+    osc.stop(startTime + duration + 0.03);
+    harm.stop(startTime + duration + 0.03);
+  }
+
+  // ---------- Cantonese Character Voice Player (Pre-Cached .m4a + BGM Ducking) ----------
+  prewarmVoices() {
+    if (this.voicesPrewarmed || !this.voiceEnabled || !this.ctx) return;
+    this.voicesPrewarmed = true;
+    for (const key of Object.keys(VOICE_CLIPS)) {
+      this.loadVoiceBuffer(key).catch(() => {});
+    }
+  }
+
+  async loadVoiceBuffer(clipKey) {
+    if (this.voiceCache.has(clipKey)) return this.voiceCache.get(clipKey);
+    if (this.voiceLoading.has(clipKey)) return this.voiceLoading.get(clipKey);
+    const meta = VOICE_CLIPS[clipKey];
+    if (!meta || !this.ctx) return null;
+
+    const promise = fetch(meta.url)
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.arrayBuffer();
+      })
+      .then((buf) => this.ctx.decodeAudioData(buf))
+      .then((decoded) => {
+        this.voiceCache.set(clipKey, decoded);
+        this.voiceLoading.delete(clipKey);
+        return decoded;
+      })
+      .catch(() => {
+        this.voiceLoading.delete(clipKey);
+        return null;
+      });
+
+    this.voiceLoading.set(clipKey, promise);
+    return promise;
+  }
+
+  duckBgmFor(seconds) {
+    if (!this.ctx || !this.bgmDuck) return;
+    const now = this.ctx.currentTime;
+    this.bgmDuck.gain.cancelScheduledValues(now);
+    this.bgmDuck.gain.setTargetAtTime(0.45, now, 0.03);
+    this.bgmDuck.gain.setTargetAtTime(1.0, now + Math.max(0.35, seconds), 0.18);
+  }
+
+  async playVoice(clipKey, charId = null) {
+    if (!this.voiceEnabled || this.voiceVolume <= 0) return;
+    const meta = VOICE_CLIPS[clipKey];
+    if (!meta) return;
+
+    const ctx = this.ensureCtx();
+    if (!ctx || ctx.state !== 'running' || !this.voiceBus) return;
+
+    const buffer = await this.loadVoiceBuffer(clipKey);
+    if (!buffer) {
+      // Graceful browser speechSynthesis fallback if audio clip failed to decode
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(meta.fallbackText);
+          utter.lang = 'zh-HK';
+          utter.rate = 1.12;
+          utter.volume = this.voiceVolume;
+          window.speechSynthesis.speak(utter);
+        } catch {}
+      }
+      return;
+    }
+
+    // Stop previous voice clip cleanly so rapid big plays never clash
+    if (this.currentVoiceSource) {
+      try { this.currentVoiceSource.stop(); } catch {}
+      this.currentVoiceSource = null;
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const baseRate = (charId && CHAR_VOICE_RATE[charId]) || 1.0;
+    src.playbackRate.value = baseRate;
+
+    src.connect(this.voiceBus);
+    src.onended = () => {
+      if (this.currentVoiceSource === src) this.currentVoiceSource = null;
+    };
+    this.currentVoiceSource = src;
+
+    const durSec = buffer.duration / baseRate;
+    this.duckBgmFor(durSec);
+    src.start(ctx.currentTime + 0.01);
+  }
+
+  // ---------- Tactile Game Sound Effects ----------
   playTileClack() {
     if (!this.sfxEnabled) return;
     const ctx = this.ensureCtx();
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx || ctx.state !== 'running' || !this.sfxBus) return;
     const now = ctx.currentTime;
 
-    // Punchy Cantonese mahjong / domino slap (two layered resonant snaps)
+    // 1. Crisp filtered noise crack (real ivory/bone contact transient)
+    if (this.noiseBuffer) {
+      const nSrc = ctx.createBufferSource();
+      nSrc.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2400, now);
+      bp.Q.value = 1.4;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.32, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+      nSrc.connect(bp).connect(ng).connect(this.sfxBus);
+      nSrc.start(now, Math.random() * 0.5, 0.038);
+    }
+
+    // 2. Woody resonant body slap
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(860, now);
-    osc.frequency.exponentialRampToValueAtTime(175, now + 0.075);
+    osc.frequency.setValueAtTime(920, now);
+    osc.frequency.exponentialRampToValueAtTime(180, now + 0.072);
     gain.gain.setValueAtTime(0.36, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-    osc.connect(gain).connect(ctx.destination);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.088);
+    osc.connect(gain).connect(this.sfxBus);
     osc.start(now);
     osc.stop(now + 0.095);
 
-    // High bone click overtone
+    // 3. High bone overtone click
     const click = ctx.createOscillator();
     const cGain = ctx.createGain();
     click.type = 'sine';
-    click.frequency.setValueAtTime(2100, now);
-    click.frequency.exponentialRampToValueAtTime(680, now + 0.03);
+    click.frequency.setValueAtTime(2250, now);
+    click.frequency.exponentialRampToValueAtTime(720, now + 0.028);
     cGain.gain.setValueAtTime(0.22, now);
-    cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
-    click.connect(cGain).connect(ctx.destination);
+    cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.034);
+    click.connect(cGain).connect(this.sfxBus);
     click.start(now);
-    click.stop(now + 0.04);
+    click.stop(now + 0.038);
+  }
+
+  playDealTick(index = 0) {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureCtx();
+    if (!ctx || ctx.state !== 'running' || !this.sfxBus) return;
+    const now = ctx.currentTime;
+    const freq = 1150 + index * 65;
+
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.42, now + 0.036);
+    g.gain.setValueAtTime(0.14, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.042);
+    osc.connect(g).connect(this.sfxBus);
+    osc.start(now);
+    osc.stop(now + 0.048);
   }
 
   playDiscardThud() {
     if (!this.sfxEnabled) return;
     const ctx = this.ensureCtx();
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx || ctx.state !== 'running' || !this.sfxBus) return;
     const now = ctx.currentTime;
+
+    // Felt slide whisper
+    if (this.noiseBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 950;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.12, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      src.connect(lp).connect(ng).connect(this.sfxBus);
+      src.start(now, Math.random() * 0.5, 0.09);
+    }
+
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(250, now);
-    osc.frequency.exponentialRampToValueAtTime(85, now + 0.09);
-    gain.gain.setValueAtTime(0.26, now);
+    osc.frequency.setValueAtTime(240, now);
+    osc.frequency.exponentialRampToValueAtTime(82, now + 0.09);
+    gain.gain.setValueAtTime(0.24, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-    osc.connect(gain).connect(ctx.destination);
+    osc.connect(gain).connect(this.sfxBus);
     osc.start(now);
     osc.stop(now + 0.11);
+  }
+
+  playSweepWhoosh() {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureCtx();
+    if (!ctx || ctx.state !== 'running' || !this.sfxBus || !this.noiseBuffer) return;
+    const now = ctx.currentTime;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(620, now);
+    bp.frequency.exponentialRampToValueAtTime(1650, now + 0.18);
+    bp.frequency.exponentialRampToValueAtTime(420, now + 0.36);
+    bp.Q.value = 1.6;
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.16, now + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+    src.connect(bp).connect(g).connect(this.sfxBus);
+    src.start(now, 0.1, 0.4);
+  }
+
+  playTimerTick(urgent = false) {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureCtx();
+    if (!ctx || ctx.state !== 'running' || !this.sfxBus) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(urgent ? 1320 : 880, now);
+    osc.frequency.exponentialRampToValueAtTime(urgent ? 780 : 540, now + 0.045);
+    g.gain.setValueAtTime(urgent ? 0.18 : 0.1, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    osc.connect(g).connect(this.sfxBus);
+    osc.start(now);
+    osc.stop(now + 0.06);
   }
 
   playTrickWin() {
     if (!this.sfxEnabled) return;
     const ctx = this.ensureCtx();
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx || ctx.state !== 'running' || !this.sfxBus) return;
     const now = ctx.currentTime;
     [523.25, 659.25, 783.99].forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.075);
-      gain.gain.setValueAtTime(0.18, now + idx * 0.075);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.075 + 0.3);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(now + idx * 0.075);
-      osc.stop(now + idx * 0.075 + 0.32);
+      osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+      gain.gain.setValueAtTime(0.17, now + idx * 0.07);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.28);
+      osc.connect(gain).connect(this.sfxBus);
+      osc.start(now + idx * 0.07);
+      osc.stop(now + idx * 0.07 + 0.3);
     });
   }
 
   playFanfare() {
     if (!this.sfxEnabled) return;
     const ctx = this.ensureCtx();
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx || ctx.state !== 'running' || !this.sfxBus) return;
     const now = ctx.currentTime;
     [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.09);
-      gain.gain.setValueAtTime(0.24, now + idx * 0.09);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.5);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(now + idx * 0.09);
-      osc.stop(now + idx * 0.09 + 0.52);
+      osc.frequency.setValueAtTime(freq, now + idx * 0.085);
+      gain.gain.setValueAtTime(0.24, now + idx * 0.085);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.085 + 0.48);
+      osc.connect(gain).connect(this.sfxBus);
+      osc.start(now + idx * 0.085);
+      osc.stop(now + idx * 0.085 + 0.5);
     });
   }
 
   playChatPop() {
     if (!this.sfxEnabled) return;
     const ctx = this.ensureCtx();
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx || ctx.state !== 'running' || !this.sfxBus) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(780, now);
     osc.frequency.exponentialRampToValueAtTime(1040, now + 0.055);
-    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.setValueAtTime(0.1, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
-    osc.connect(gain).connect(ctx.destination);
+    osc.connect(gain).connect(this.sfxBus);
     osc.start(now);
     osc.stop(now + 0.07);
   }
