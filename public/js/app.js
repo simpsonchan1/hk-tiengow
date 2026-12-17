@@ -555,15 +555,16 @@ function renderLobby(rooms) {
 function getVoiceClipForPlay(play) {
   if (!play || !play.faceUp || !play.combo) return null;
   const c = play.combo;
+  const cat = c.category || c.type;
   if (c.isSupreme) return 'supreme';
   if (c.isQuartet) return 'quartet';
-  if (c.type === 'MIXED_2' || c.type === 'MIXED_3_2C1M' || c.type === 'MIXED_3_1C2M') {
+  if (cat === 'MIXED_2' || cat === 'MIXED_3_2C1M' || cat === 'MIXED_3_1C2M') {
     if (c.rank === 4) return 'tin_gow';
     if (c.rank === 3) return 'dei_bat';
     if (c.rank === 2) return 'yan_chat';
     if (c.rank === 1) return 'woh_ng';
   }
-  if (c.type === 'PAIR_CIVIL') {
+  if (cat === 'PAIR_CIVIL') {
     if (c.rank === 11) return 'double_tin';
     if (c.rank === 10) return 'double_dei';
   }
@@ -735,7 +736,7 @@ function triggerPlayFx(play, actorName) {
     stampText = `🔥 ${actorName} 賀四大！【${play.combo.label}】`;
   } else if (play.mode === 'beat') {
     fxKind = 'beat';
-    stampText = `⚡ ${actorName} 壓大！【${play.combo?.label || ''}】`;
+    stampText = `⚡ ${actorName} 打！【${play.combo?.label || ''}】`;
   } else {
     fxKind = 'lead';
     stampText = `🀄 ${actorName} 打出【${play.combo?.label || ''}】`;
@@ -1233,7 +1234,7 @@ function renderActionBar(state) {
       el.playFaceUpBtn.disabled = true;
     }
   } else {
-    el.playFaceUpBtn.textContent = '打出壓大';
+    el.playFaceUpBtn.textContent = '打！';
     el.discardFaceDownBtn.textContent = `暗墊 ${state.requiredCount} 隻`;
 
     // Check upfront if player has ANY beating combo (helps avoid confusion!)
@@ -1269,7 +1270,7 @@ function renderActionBar(state) {
     });
 
     if (beatCheck.ok) {
-      el.selectionPreview.textContent = `✅ 【${beatCheck.combo.label}】大過【${state.currentWinningCombo?.label}】！按「打出壓大」或「暗墊」`;
+      el.selectionPreview.textContent = `✅ 【${beatCheck.combo.label}】大過【${state.currentWinningCombo?.label}】！按「打！」或「暗墊」`;
       el.playFaceUpBtn.disabled = false;
       el.playFaceUpBtn.classList.add('btn-ready-pulse');
     } else {

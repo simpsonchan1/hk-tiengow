@@ -29,11 +29,11 @@ const TOP_CIVIL_COLS = [
 ];
 
 const BOTTOM_MIL_COLS = [
-  { col: 1, codes: ['m9_36', 'm9_45'], label: '九',     sub: '配天=天九', isSupremePart: false },
-  { col: 2, codes: ['m8_26', 'm8_35'], label: '八',     sub: '配地=地八', isSupremePart: false },
-  { col: 3, codes: ['m7_25', 'm7_34'], label: '七',     sub: '配人=人七', isSupremePart: false },
+  { col: 1, codes: ['m9_36', 'm9_45'], label: '武九',   sub: '配天=天九', isSupremePart: false },
+  { col: 2, codes: ['m8_26', 'm8_35'], label: '武八',   sub: '配地=地八', isSupremePart: false },
+  { col: 3, codes: ['m7_25', 'm7_34'], label: '武七',   sub: '配人=人七', isSupremePart: false },
   { col: 4, codes: ['m6_24'],          label: '大頭六', sub: '(大雞六)',  isSupremePart: true },
-  { col: 5, codes: ['m5_23', 'm5_14'], label: '五',     sub: '配鵝=和五', isSupremePart: false },
+  { col: 5, codes: ['m5_23', 'm5_14'], label: '武五',   sub: '配鵝=和五', isSupremePart: false },
   { col: 6, codes: ['m3_12'],          label: '山雞',   sub: '(三雞)',    isSupremePart: true },
 ];
 

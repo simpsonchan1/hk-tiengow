@@ -19,7 +19,7 @@ const VOICE_CLIPS = {
   quartet: { url: '/assets/voices/quartet.m4a', fallbackText: '賀四大！大殺三方！' },
   double_tin: { url: '/assets/voices/double_tin.m4a', fallbackText: '雙天！' },
   double_dei: { url: '/assets/voices/double_dei.m4a', fallbackText: '雙地！' },
-  beat: { url: '/assets/voices/beat.m4a', fallbackText: '壓大！' },
+  beat: { url: '/assets/voices/beat.m4a', fallbackText: '打！' },
   win_round: { url: '/assets/voices/win_round.m4a', fallbackText: '結牌贏咗！多謝老闆！' },
 };
 
