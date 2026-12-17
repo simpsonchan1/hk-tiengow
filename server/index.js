@@ -22,6 +22,10 @@ const MIME_TYPES = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
+  '.m4a': 'audio/mp4',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
 };
 
 const roomManager = new RoomManager();
@@ -50,9 +54,10 @@ const server = http.createServer(async (req, res) => {
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
     const data = await fs.readFile(filePath);
+    const isStaticAsset = reqPath.startsWith('/assets/');
     res.writeHead(200, {
       'Content-Type': contentType,
-      'Cache-Control': 'no-cache',
+      'Cache-Control': isStaticAsset ? 'public, max-age=86400' : 'no-cache',
     });
     res.end(data);
   } catch (err) {

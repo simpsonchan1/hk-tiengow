@@ -12,6 +12,9 @@ import {
 import { chooseAiMove } from './ai.js';
 import { HK_CHARACTERS, HK_CHAR_BY_ID } from '../public/shared/characters.js';
 
+const TURN_TIMEOUT_MS = 25000;
+const TRICK_RESOLVE_MS = 1750;
+
 function normalizeAvatarId(id) {
   if (typeof id === 'string' && HK_CHAR_BY_ID.has(id)) return id;
   return HK_CHARACTERS[0].id;
@@ -144,6 +147,7 @@ export class RoomManager {
       phase: 'waiting', // 'waiting' | 'playing' | 'round_over'
       seats: [null, null, null, null],
       roundNumber: 0,
+      roundSeq: 0,
       bankerSeat: 0,
       bankerStreak: 0,
       scores: [0, 0, 0, 0],
@@ -154,6 +158,9 @@ export class RoomManager {
       playSeq: 0,
       leaderSeat: 0,
       turnSeat: 0,
+      turnDeadline: null,
+      turnDurationMs: TURN_TIMEOUT_MS,
+      turnTimer: null,
       trickPlays: [],        // [{ seat, tiles, faceUp, combo }]
       requiredCount: 0,
       currentWinningCombo: null,
@@ -280,6 +287,9 @@ export class RoomManager {
     client.avatar = seatObj.avatar;
 
     this.pushSystemChat(room, `🔄 ${seatObj.name} 已重新連線返嚟牌枱！`);
+    if (room.phase === 'playing' && !room.trickResolving && room.turnSeat === seatIdx && !room.turnDeadline) {
+      this.armCurrentTurn(room);
+    }
     this.broadcastRoomState(room);
   }
 
@@ -326,10 +336,10 @@ export class RoomManager {
             occupant.name = `${occupant.name} (電腦代打)`;
           }
           this.pushSystemChat(room, `${occupant.name} 未能重連，已由電腦自動代打（隨時可重連拎返位）。`);
-          this.finalizeEmptyOrHost(room, client.id);
           if (room.phase === 'playing' && !room.trickResolving && room.turnSeat === oldSeat) {
-            this.scheduleAiTurnIfNeeded(room);
+            this.armCurrentTurn(room);
           }
+          this.finalizeEmptyOrHost(room, client.id);
         }, 30000);
         occupant.disconnectTimer = grace;
         room.timers.add(grace);
@@ -348,12 +358,11 @@ export class RoomManager {
       }
     }
 
-    this.finalizeEmptyOrHost(room, client.id);
-
-    // If it was this player's turn, trigger AI move
+    // If it was this player's turn, arm AI move immediately before broadcasting
     if (room.phase === 'playing' && !room.trickResolving && room.turnSeat === oldSeat) {
-      this.scheduleAiTurnIfNeeded(room);
+      this.armCurrentTurn(room);
     }
+    this.finalizeEmptyOrHost(room, client.id);
   }
 
   finalizeEmptyOrHost(room, departedClientId) {
@@ -419,6 +428,7 @@ export class RoomManager {
   startNextRound(room) {
     this.clearRoomTimers(room);
     room.roundNumber += 1;
+    room.roundSeq += 1;
     room.phase = 'playing';
     room.tricksWon = [0, 0, 0, 0];
     room.trickNumber = 1;
@@ -443,8 +453,8 @@ export class RoomManager {
     const streakLabel = room.bankerStreak === 0 ? `初莊 ×${mult}` : `連莊 ${room.bankerStreak} 次 · ×${mult}`;
     this.pushSystemChat(room, `🎲 第 ${room.roundNumber} 局開始！莊家：${bankerName}（${streakLabel}），由莊家先出牌！`);
 
+    this.armCurrentTurn(room);
     this.broadcastRoomState(room);
-    this.scheduleAiTurnIfNeeded(room);
   }
 
   handlePlay(client, { tileIds, wantFaceUp }) {
@@ -491,6 +501,9 @@ export class RoomManager {
       }
       return false;
     }
+
+    // Valid move accepted -> cancel any active human turn countdown
+    this.clearTurnTimer(room);
 
     // Remove played tiles from hand
     const playedSet = new Set(tileIds);
@@ -559,13 +572,13 @@ export class RoomManager {
       const t = setTimeout(() => {
         room.timers.delete(t);
         this.finishTrick(room);
-      }, 1500);
+      }, TRICK_RESOLVE_MS);
       room.timers.add(t);
     } else {
       // Counter-clockwise next seat: 0 -> 1 -> 2 -> 3 -> 0
       room.turnSeat = (seat + 1) % 4;
+      this.armCurrentTurn(room);
       this.broadcastRoomState(room);
-      this.scheduleAiTurnIfNeeded(room);
     }
 
     return true;
@@ -631,8 +644,72 @@ export class RoomManager {
     room.currentWinnerSeat = null;
     room.lastBonusEvent = null;
 
+    this.armCurrentTurn(room);
     this.broadcastRoomState(room);
-    this.scheduleAiTurnIfNeeded(room);
+  }
+
+  clearTurnTimer(room) {
+    if (room.turnTimer) {
+      clearTimeout(room.turnTimer);
+      room.timers.delete(room.turnTimer);
+      room.turnTimer = null;
+    }
+    room.turnDeadline = null;
+  }
+
+  armCurrentTurn(room) {
+    this.clearTurnTimer(room);
+    if (room.phase !== 'playing' || room.trickResolving) return;
+    const seat = room.turnSeat;
+    const occupant = room.seats[seat];
+    if (!occupant) return;
+
+    if (occupant.isAi) {
+      this.scheduleAiTurnIfNeeded(room);
+      return;
+    }
+
+    // Authoritative human turn countdown (25s) -> auto-plays legal move on timeout
+    room.turnDeadline = Date.now() + room.turnDurationMs;
+    const t = setTimeout(() => {
+      room.timers.delete(t);
+      if (room.turnTimer === t) room.turnTimer = null;
+      if (
+        !this.rooms.has(room.code) ||
+        room.phase !== 'playing' ||
+        room.trickResolving ||
+        room.turnSeat !== seat
+      ) {
+        return;
+      }
+      const hand = room.hands[seat];
+      if (!hand || hand.length === 0) return;
+
+      const isLead = room.trickPlays.length === 0;
+      const isFinalTrick = !isLead && hand.length === room.requiredCount;
+      const move = chooseAiMove({
+        hand,
+        isLead,
+        currentWinningCombo: room.currentWinningCombo,
+        requiredCount: room.requiredCount,
+        isFinalTrick,
+        playerTricksWon: room.tricksWon[seat],
+        playsSoFarCount: room.trickPlays.length,
+      });
+
+      this.pushSystemChat(room, `⏱️ ${occupant.name} 思考超時，系統自動代出牌。`);
+      const ok = this.executeMove(room, seat, move.tileIds, move.wantFaceUp);
+      if (!ok && hand.length > 0) {
+        if (isLead) {
+          this.executeMove(room, seat, [hand[0].id], true);
+        } else {
+          this.executeMove(room, seat, hand.slice(0, room.requiredCount).map((tile) => tile.id), false);
+        }
+      }
+    }, room.turnDurationMs);
+
+    room.turnTimer = t;
+    room.timers.add(t);
   }
 
   scheduleAiTurnIfNeeded(room) {
@@ -769,6 +846,10 @@ export class RoomManager {
         mySeat: s.seat,
         phase: room.phase,
         roundNumber: room.roundNumber,
+        roundSeq: room.roundSeq,
+        serverNow: Date.now(),
+        turnDeadline: room.turnDeadline,
+        turnDurationMs: room.turnDurationMs,
         bankerSeat: room.bankerSeat,
         bankerStreak: room.bankerStreak,
         bankerMult: room.bankerStreak + 2,
@@ -817,6 +898,8 @@ export class RoomManager {
   clearRoomTimers(room) {
     for (const t of room.timers) clearTimeout(t);
     room.timers.clear();
+    room.turnTimer = null;
+    room.turnDeadline = null;
   }
 
   handleMessage(client, raw) {
