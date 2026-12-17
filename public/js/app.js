@@ -192,7 +192,7 @@ function renderCharacterPicker() {
   el.selectedCharPreview.innerHTML = `
     <div class="sf-portrait-stage">
       <span class="sf-p1-ribbon" aria-hidden="true">1P READY</span>
-      <img class="sf-big-portrait" src="${sel.img}" alt="${escapeHtml(sel.name)}">
+      <img class="sf-big-portrait" src="${sel.halfImg || sel.img}" alt="${escapeHtml(sel.name)} 半身立繪">
     </div>
     <div class="sf-fighter-info">
       <span class="sf-fighter-title-pill">${escapeHtml(sel.title)}</span>
@@ -217,6 +217,14 @@ function renderCharacterPicker() {
 }
 
 renderCharacterPicker();
+
+// Preload all 8 half-body fighter illustrations for instant arcade switching
+for (const ch of HK_CHARACTERS) {
+  if (ch.halfImg) {
+    const img = new Image();
+    img.src = ch.halfImg;
+  }
+}
 
 // Render Popup Cheat Sheet once
 el.cheatSheetBody.innerHTML = renderDockedCheatSheetHtml();
@@ -1338,10 +1346,10 @@ document.addEventListener('keydown', (e) => {
     return;
   }
 
-  // Street Fighter Arcade Arrow-Key Character Selection in Lobby
+  // Street Fighter Arcade Arrow-Key Character Selection across the Single-Row 8-Fighter Roster
   const inLobby = !el.lobbyView.hidden && !el.cheatSheetDialog?.open && !el.audioMixerDialog?.open && !el.joinPrivateDialog?.open;
   if (!inLobby) return;
-  const moveMap = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -4, ArrowDown: 4 };
+  const moveMap = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 };
   if (e.key in moveMap) {
     e.preventDefault();
     const curIdx = Math.max(0, HK_CHARACTERS.findIndex((c) => c.id === myAvatar));
