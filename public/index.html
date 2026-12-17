@@ -53,71 +53,87 @@
 
   <!-- Main Area -->
   <main class="app-main">
-    <!-- LOBBY VIEW -->
-    <section id="lobbyView" class="lobby-view">
-      <div class="lobby-hero">
-        <img class="lobby-logo-img" src="/assets/logo.jpg" alt="天九 SKY-9 ONLINE">
-        <h1 class="visually-hidden">天九 SKY-9 ONLINE · 香港懷舊打天九</h1>
-        <p class="lobby-subtitle">
-          正宗廣東 32 隻文武天九、一局一局結棟計分、揀 8 位港漫地道角色落場，對電腦或 4 人聯機邊打邊吹水！
-        </p>
+    <!-- LOBBY VIEW: Street Fighter Arcade Character Select Front Page -->
+    <section id="lobbyView" class="lobby-view sf-lobby">
+      <!-- Compact Arcade Header Banner -->
+      <div class="sf-header-strip">
+        <img class="sf-logo-img" src="/assets/logo.jpg" alt="天九 SKY-9 ONLINE">
+        <div class="sf-title-block">
+          <span class="sf-arcade-tag">PLAYER SELECT</span>
+          <h1 class="sf-main-title">揀選你的香港雀神</h1>
+        </div>
       </div>
 
-      <!-- Player Profile & 8 Hong Kong Comic Character Selector -->
-      <div class="profile-card">
-        <div class="profile-top-row">
-          <div class="profile-field profile-name-field">
-            <label for="playerNameInput" class="field-label">你嘅街坊稱呼（玩家名）</label>
+      <!-- Street Fighter Character Select Stage: Big Portrait Spotlight + 4x2 Fighter Roster -->
+      <div class="sf-select-stage">
+        <!-- Left / Top: Large Featured Fighter Portrait & Info -->
+        <div class="sf-spotlight-card" id="sfSpotlightCard">
+          <div id="selectedCharPreview" class="sf-fighter-showcase"></div>
+          <div class="sf-player-name-bar">
+            <label for="playerNameInput" class="sf-name-label">1P 玩家稱呼</label>
             <input id="playerNameInput" type="text" maxlength="16" autocomplete="nickname" placeholder="例如：旺角阿明" value="玩家">
           </div>
-          <div id="selectedCharPreview" class="selected-char-preview"></div>
-        </div>
-        <div class="profile-field profile-chars-field">
-          <span id="avatarPickerLabel" class="field-label">揀一位香港代表角色落場（8 選 1）</span>
-          <div id="avatarPicker" class="character-grid" role="group" aria-labelledby="avatarPickerLabel"></div>
-        </div>
-      </div>
-
-      <!-- Play Mode Cards -->
-      <div class="mode-grid">
-        <div class="mode-card mode-solo">
-          <div class="mode-icon" aria-hidden="true">🧋</div>
-          <h2>單人對電腦（即時開枱）</h2>
-          <p>嗌杯奶茶即刻開打！你同 3 位香港街坊電腦對戰，練熟文武牌同至尊山雞！</p>
-          <button id="startSoloBtn" type="button" class="btn btn-primary btn-lg">立即對電腦開打</button>
         </div>
 
-        <div class="mode-card mode-quick">
-          <div class="mode-icon" aria-hidden="true">⚡</div>
-          <h2>搵等緊開局嘅玩家對打</h2>
-          <p>自動配對加入公開等待中嘅牌枱（最多 4 人），未有枱就自動幫你開張公開枱等人入！</p>
-          <button id="quickMatchBtn" type="button" class="btn btn-emerald btn-lg">快速配對 / 搵腳開枱</button>
-        </div>
-
-        <div class="mode-card mode-host">
-          <div class="mode-icon" aria-hidden="true">🏮</div>
-          <h2>開新枱（Stream 邀觀眾）</h2>
-          <label for="roomTitleInput" class="visually-hidden">牌枱名稱</label>
-          <input id="roomTitleInput" type="text" maxlength="24" placeholder="例如：旺角霓虹天九枱">
-          <button id="createRoomBtn" type="button" class="btn btn-gold btn-lg">開新枱攞房號</button>
-        </div>
-      </div>
-
-      <!-- Open Waiting Rooms & Join by Code -->
-      <div class="open-tables-panel">
-        <div class="open-tables-header">
-          <div>
-            <h2>等緊開遊戲嘅牌枱（香港公開雀館大廳）</h2>
-            <p class="muted-text">實時更新 — 見到街坊等緊就可以一鍵入枱開打！</p>
+        <!-- Right / Bottom: Street Fighter 4x2 Character Select Grid -->
+        <div class="sf-roster-panel">
+          <div class="sf-roster-header">
+            <span id="avatarPickerLabel" class="sf-roster-title">SELECT FIGHTER · 8 位香港代表</span>
+            <span class="sf-roster-hint hide-mobile-xs">點擊或用方向鍵 ← ↑ ↓ → 揀角色</span>
           </div>
-          <form id="joinCodeForm" class="join-code-form">
-            <label for="joinCodeInput" class="visually-hidden">輸入房號加入</label>
-            <input id="joinCodeInput" type="text" maxlength="6" placeholder="輸入房號 (如 A8K2)" required>
-            <button type="submit" class="btn btn-secondary">房號加入</button>
-          </form>
+          <div id="avatarPicker" class="sf-roster-grid" role="group" aria-labelledby="avatarPickerLabel"></div>
+        </div>
+      </div>
+
+      <!-- 3 Main Arcade Action Buttons at Bottom -->
+      <div class="sf-action-dock" role="group" aria-label="遊戲模式選擇">
+        <!-- Button 1: 即時開枱 (vs 電腦) -->
+        <button id="startSoloBtn" type="button" class="sf-main-btn sf-btn-solo">
+          <span class="sf-btn-badge">MODE 01</span>
+          <span class="sf-btn-main-row">
+            <span class="sf-btn-icon" aria-hidden="true">🧋</span>
+            <span class="sf-btn-label">即時開枱 <small>(vs 電腦)</small></span>
+          </span>
+          <span class="sf-btn-sub">單人即刻對戰 3 位香港電腦</span>
+        </button>
+
+        <!-- Button 2: 快速找尋玩家 -->
+        <button id="quickMatchBtn" type="button" class="sf-main-btn sf-btn-quick">
+          <span class="sf-btn-badge">MODE 02</span>
+          <span class="sf-btn-main-row">
+            <span class="sf-btn-icon" aria-hidden="true">⚡</span>
+            <span class="sf-btn-label">快速找尋玩家</span>
+          </span>
+          <span class="sf-btn-sub">自動配對公開牌枱真人開打</span>
+        </button>
+
+        <!-- Button 3: 私家枱 (3.1 開私家枱 / 3.2 加入私家枱) -->
+        <div class="sf-private-group">
+          <div class="sf-private-head">
+            <span class="sf-btn-badge">MODE 03 · 私家枱</span>
+            <span class="sf-private-sub">約朋友／觀眾專屬房號</span>
+          </div>
+          <div class="sf-private-split">
+            <button id="createRoomBtn" type="button" class="sf-sub-btn sf-btn-create">
+              <span class="sf-sub-num">3.1</span>
+              <span class="sf-sub-text">🏮 開私家枱</span>
+            </button>
+            <button id="openJoinPrivateBtn" type="button" class="sf-sub-btn sf-btn-join" aria-controls="joinPrivateDialog">
+              <span class="sf-sub-num">3.2</span>
+              <span class="sf-sub-text">🔑 加入私家枱</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Live Public Waiting Tables Strip (auto-updates when public rooms are open) -->
+      <div id="openTablesPanel" class="sf-open-tables-strip">
+        <div class="sf-open-tables-head">
+          <h2>🏮 公開等緊開局嘅牌枱</h2>
+          <span class="muted-text">見到街坊等緊可以直接入枱</span>
         </div>
         <div id="lobbyRoomsList" class="lobby-rooms-list">
-          <div class="empty-lobby">暫時未有等待中嘅公開牌枱 — 你可以開新枱或者按「快速配對」！</div>
+          <div class="empty-lobby">暫時未有等待中嘅公開牌枱 — 按上方「快速找尋玩家」或「開私家枱」！</div>
         </div>
       </div>
     </section>
@@ -358,6 +374,26 @@
           <button id="testClackBtn" type="button" class="btn btn-ghost btn-sm">🀄 試聽骨牌聲</button>
         </div>
       </div>
+    </div>
+  </dialog>
+
+  <!-- Native Modal Popup Window: 3.2 加入私家枱 (Join Private Table by Code) -->
+  <dialog id="joinPrivateDialog" class="audio-dialog join-private-dialog" closedby="any" aria-labelledby="joinPrivateTitle">
+    <div class="audio-dialog-shell">
+      <div class="audio-dialog-header">
+        <div>
+          <h2 id="joinPrivateTitle" class="audio-dialog-title">🔑 加入私家枱</h2>
+          <p class="audio-dialog-sub">輸入朋友分享嘅 4 位英數房號即可直接入座</p>
+        </div>
+        <form method="dialog">
+          <button id="closeJoinPrivateBtn" type="submit" class="cs-close-x" aria-label="關閉加入私家枱">✕</button>
+        </form>
+      </div>
+      <form id="joinCodeForm" class="join-private-body">
+        <label for="joinCodeInput" class="mixer-label">私家枱房號</label>
+        <input id="joinCodeInput" class="join-code-big-input" type="text" maxlength="6" placeholder="例如：A8K2" autocomplete="off" required autofocus>
+        <button type="submit" class="btn btn-gold btn-lg" style="width:100%">🎲 立即加入私家枱</button>
+      </form>
     </div>
   </dialog>
 
