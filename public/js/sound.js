@@ -73,17 +73,17 @@ const CHAR_WIN_TEXT = {
 //   Select (8) + Win (8) + Beat "打！" (8) + All 10 signature callouts (80) = 104 clips!
 const VOICE_CLIPS = {};
 for (const [charId, text] of Object.entries(CHAR_SELECT_TEXT)) {
-  VOICE_CLIPS[`select_${charId}`] = { url: `/assets/voices/select_${charId}.mp3?v=251`, fallbackText: text };
+  VOICE_CLIPS[`select_${charId}`] = { url: `/assets/voices/select_${charId}.mp3?v=253`, fallbackText: text };
 }
 for (const [charId, text] of Object.entries(CHAR_WIN_TEXT)) {
-  VOICE_CLIPS[`win_${charId}`] = { url: `/assets/voices/win_${charId}.mp3?v=251`, fallbackText: text };
+  VOICE_CLIPS[`win_${charId}`] = { url: `/assets/voices/win_${charId}.mp3?v=253`, fallbackText: text };
 }
 for (const charId of Object.keys(CHAR_CALLOUT_SUFFIX)) {
-  VOICE_CLIPS[`beat_${charId}`] = { url: `/assets/voices/beat_${charId}.mp3?v=251`, fallbackText: '打！' };
+  VOICE_CLIPS[`beat_${charId}`] = { url: `/assets/voices/beat_${charId}.mp3?v=253`, fallbackText: '打！' };
 }
 for (const suffix of Object.values(CHAR_CALLOUT_SUFFIX)) {
   for (const [callout, text] of Object.entries(SIGNATURE_CALLOUT_TEXT)) {
-    VOICE_CLIPS[`${callout}_${suffix}`] = { url: `/assets/voices/${callout}_${suffix}.mp3?v=251`, fallbackText: text };
+    VOICE_CLIPS[`${callout}_${suffix}`] = { url: `/assets/voices/${callout}_${suffix}.mp3?v=253`, fallbackText: text };
   }
 }
 
@@ -93,7 +93,7 @@ export function getCharacterVoManifest(charId) {
   return [
     { clipKey: 'select', label: '🎭 選角出場', text: CHAR_SELECT_TEXT[safeChar], file: `select_${safeChar}.mp3` },
     { clipKey: 'win_round', label: '🏆 贏波金句', text: CHAR_WIN_TEXT[safeChar], file: `win_${safeChar}.mp3` },
-    { clipKey: 'beat', label: '⚡ 壓大「打！」', text: safeChar === 'hk_taxi' ? '打呀！' : '打！', file: `beat_${safeChar}.mp3` },
+    { clipKey: 'beat', label: '⚡ 壓大「打！」', text: '打！', file: `beat_${safeChar}.mp3` },
     { clipKey: 'tin_gow', label: '🀄 天九', text: SIGNATURE_CALLOUT_TEXT.tin_gow, file: `tin_gow_${suffix}.mp3` },
     { clipKey: 'dei_bat', label: '🀄 地八', text: SIGNATURE_CALLOUT_TEXT.dei_bat, file: `dei_bat_${suffix}.mp3` },
     { clipKey: 'yan_chat', label: '🀄 人七', text: SIGNATURE_CALLOUT_TEXT.yan_chat, file: `yan_chat_${suffix}.mp3` },
