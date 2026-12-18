@@ -69,35 +69,24 @@ const CHAR_WIN_TEXT = {
   hk_liondance: '好嘢！大吉大利，全場贏晒！',
 };
 
-// Build full 100-clip studio Cantonese VO registry:
-// 16 character Select/Win + 80 dedicated per-character callouts (8 chars x 10 moves) + 4 human "打！"
+// Build full 104-clip studio Cantonese VO registry:
+// Every single one of the 8 Hong Kong characters has 100% dedicated unique voices for:
+//   Select (8) + Win (8) + Beat "打！" (8) + All 10 signature callouts (80) = 104 clips!
 const VOICE_CLIPS = {};
 for (const [charId, text] of Object.entries(CHAR_SELECT_TEXT)) {
-  VOICE_CLIPS[`select_${charId}`] = { url: `/assets/voices/select_${charId}.mp3?v=25`, fallbackText: text };
+  VOICE_CLIPS[`select_${charId}`] = { url: `/assets/voices/select_${charId}.mp3?v=251`, fallbackText: text };
 }
 for (const [charId, text] of Object.entries(CHAR_WIN_TEXT)) {
-  VOICE_CLIPS[`win_${charId}`] = { url: `/assets/voices/win_${charId}.mp3?v=25`, fallbackText: text };
+  VOICE_CLIPS[`win_${charId}`] = { url: `/assets/voices/win_${charId}.mp3?v=251`, fallbackText: text };
 }
-for (const group of ['m_mature', 'm_young', 'f_mature', 'f_young']) {
-  VOICE_CLIPS[`beat_${group}`] = { url: `/assets/voices/beat_${group}.mp3?v=25`, fallbackText: '打！' };
+for (const charId of Object.keys(CHAR_CALLOUT_SUFFIX)) {
+  VOICE_CLIPS[`beat_${charId}`] = { url: `/assets/voices/beat_${charId}.mp3?v=251`, fallbackText: '打！' };
 }
 for (const suffix of Object.values(CHAR_CALLOUT_SUFFIX)) {
   for (const [callout, text] of Object.entries(SIGNATURE_CALLOUT_TEXT)) {
-    VOICE_CLIPS[`${callout}_${suffix}`] = { url: `/assets/voices/${callout}_${suffix}.mp3?v=25`, fallbackText: text };
+    VOICE_CLIPS[`${callout}_${suffix}`] = { url: `/assets/voices/${callout}_${suffix}.mp3?v=251`, fallbackText: text };
   }
 }
-
-// Gentle natural rate tweak ONLY for shared "打！" clips (all 8 characters' Select, Win, and 10 callouts play at pure 1.0x!)
-const CHAR_BEAT_RATE = {
-  hk_construction: 0.95,
-  hk_taxi: 0.99,
-  hk_kungfu: 1.03,
-  hk_delivery: 0.99,
-  hk_liondance: 1.03,
-  hk_pauje: 0.96,
-  hk_dimsum: 1.03,
-  hk_student: 1.0,
-};
 
 // MIDI note helper -> Hz
 function midi(n) {
@@ -768,15 +757,13 @@ class SoundEngine {
     const safeChar = charId && CHAR_CALLOUT_SUFFIX[charId] ? charId : 'hk_kungfu';
 
     let resolvedKey = clipKey;
-    let isSharedBeat = false;
 
     if (clipKey === 'select') {
       resolvedKey = `select_${safeChar}`;
     } else if (clipKey === 'win_round') {
       resolvedKey = `win_${safeChar}`;
     } else if (clipKey === 'beat') {
-      resolvedKey = `beat_${CHAR_BEAT_GROUP[safeChar] || 'm_mature'}`;
-      isSharedBeat = true;
+      resolvedKey = `beat_${safeChar}`;
     } else if (SIGNATURE_CALLOUT_TEXT[clipKey]) {
       resolvedKey = `${clipKey}_${CHAR_CALLOUT_SUFFIX[safeChar]}`;
     }
@@ -789,7 +776,7 @@ class SoundEngine {
       try { await ctx.resume(); } catch {}
     }
 
-    const baseRate = isSharedBeat ? (CHAR_BEAT_RATE[safeChar] || 1.0) : 1.0;
+    const baseRate = 1.0;
 
     // Try Web Audio decoded buffer first (lowest latency + BGM ducking)
     if (ctx && ctx.state === 'running' && this.voiceBus) {
