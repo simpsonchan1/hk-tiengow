@@ -1383,12 +1383,13 @@ el.toggleTileNamesBtn.addEventListener('click', () => {
 });
 
 el.toggleBgmBtn.addEventListener('click', () => {
+  sound.ensureCtx(true);
   sound.setBgmEnabled(!sound.bgmEnabled);
   syncAudioButtons();
 });
 
 el.openAudioMixerBtn?.addEventListener('click', () => {
-  sound.ensureCtx();
+  sound.ensureCtx(true);
   syncAudioButtons();
   if (el.audioMixerDialog && !el.audioMixerDialog.open) {
     el.audioMixerDialog.showModal();
@@ -1419,15 +1420,15 @@ el.voiceVolSlider?.addEventListener('input', (e) => {
 });
 
 el.testBeatVoiceBtn?.addEventListener('click', () => {
-  sound.ensureCtx();
+  sound.ensureCtx(true);
   sound.playVoice('beat', myAvatar);
 });
 el.testVoiceBtn?.addEventListener('click', () => {
-  sound.ensureCtx();
+  sound.ensureCtx(true);
   sound.playVoice('supreme', myAvatar);
 });
 el.testClackBtn?.addEventListener('click', () => {
-  sound.ensureCtx();
+  sound.ensureCtx(true);
   sound.playTileClack();
 });
 
@@ -1445,6 +1446,7 @@ el.avatarPicker.addEventListener('click', (e) => {
   myAvatar = btn.dataset.avatar;
   renderCharacterPicker();
   saveProfile();
+  sound.ensureCtx(true);
   sound.playDealTick(idx);
   sound.playVoice('beat', myAvatar);
   sendWs({ type: 'set_profile', name: myName, avatar: myAvatar });
@@ -1458,6 +1460,7 @@ el.playerNameInput.addEventListener('change', () => {
 // Button 1: 即時開枱 (vs 電腦)
 el.startSoloBtn.addEventListener('click', () => {
   saveProfile();
+  sound.ensureCtx(true);
   sound.playTileClack();
   sendWs({ type: 'create_room', name: myName, avatar: myAvatar, title: `${myName} 冰室練牌枱`, isSolo: true });
 });
@@ -1465,6 +1468,7 @@ el.startSoloBtn.addEventListener('click', () => {
 // Button 2: 快速找尋玩家
 el.quickMatchBtn.addEventListener('click', () => {
   saveProfile();
+  sound.ensureCtx(true);
   sound.playTileClack();
   sendWs({ type: 'quick_match', name: myName, avatar: myAvatar });
 });
@@ -1472,6 +1476,7 @@ el.quickMatchBtn.addEventListener('click', () => {
 // Button 3.1: 開私家枱 (Private invite-only room)
 el.createRoomBtn.addEventListener('click', () => {
   saveProfile();
+  sound.ensureCtx(true);
   sound.playTileClack();
   sendWs({ type: 'create_room', name: myName, avatar: myAvatar, title: `${myName}嘅私家枱`, isSolo: false, isPrivate: true });
 });

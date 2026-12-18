@@ -143,10 +143,52 @@ class SoundEngine {
     this.voiceCache = new Map();
     this.voiceLoading = new Map();
     this.currentVoiceSource = null;
+    this.currentHtmlAudio = null;
     this.voicesPrewarmed = false;
+    this.iosSessionPrimed = false;
+    this.unlockBound = false;
   }
 
-  ensureCtx() {
+  /**
+   * Mobile iOS Safari fix:
+   * 1. Opt into 'playback' audioSession (iOS 17+) so sound plays even with hardware silent switch ON.
+   * 2. Play a 1-sample silent Web Audio buffer + silent WAV <audio> inside touchstart/touchend/click.
+   * 3. Handle BOTH 'suspended' and iOS 'interrupted' AudioContext states.
+   */
+  primeMobileAudioSession(ctx) {
+    if (typeof navigator !== 'undefined' && navigator.audioSession) {
+      try {
+        navigator.audioSession.type = 'playback';
+      } catch {}
+    }
+
+    if (ctx) {
+      try {
+        const silentBuf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = silentBuf;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch {}
+    }
+
+    if (!this.iosSessionPrimed && typeof Audio !== 'undefined') {
+      this.iosSessionPrimed = true;
+      try {
+        // Tiny 44-byte valid silent PCM WAV to unlock iOS Safari media playback channel
+        const silentWav = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+        const a = new Audio(silentWav);
+        a.setAttribute('playsinline', '');
+        a.volume = 0.01;
+        const p = a.play();
+        if (p && typeof p.catch === 'function') p.catch(() => { this.iosSessionPrimed = false; });
+      } catch {
+        this.iosSessionPrimed = false;
+      }
+    }
+  }
+
+  ensureCtx(fromUserGesture = false) {
     if (!this.ctx && typeof window !== 'undefined') {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
@@ -154,18 +196,29 @@ class SoundEngine {
         this.setupMasterGraph(this.ctx);
       }
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().then(() => {
+    if (this.ctx) {
+      if (fromUserGesture) {
+        this.primeMobileAudioSession(this.ctx);
+      }
+      if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
+        this.ctx.resume().then(() => {
+          if (this.ctx && this.ctx.state === 'running') {
+            this.unlocked = true;
+            this.applyGains();
+            this.prewarmVoices();
+            if (this.bgmEnabled && !this.bgmTimer) {
+              this.startBgmLoop();
+            }
+            this.onStateChange?.();
+          }
+        }).catch(() => {});
+      } else if (this.ctx.state === 'running') {
         this.unlocked = true;
         this.prewarmVoices();
         if (this.bgmEnabled && !this.bgmTimer) {
           this.startBgmLoop();
         }
-        this.onStateChange?.();
-      }).catch(() => {});
-    } else if (this.ctx && this.ctx.state === 'running') {
-      this.unlocked = true;
-      this.prewarmVoices();
+      }
     }
     return this.ctx;
   }
@@ -257,23 +310,45 @@ class SoundEngine {
 
   bindAutoUnlock(onStateChange) {
     this.onStateChange = onStateChange;
+    if (this.unlockBound || typeof window === 'undefined') return;
+    this.unlockBound = true;
+
     const unlock = () => {
-      const ctx = this.ensureCtx();
+      const ctx = this.ensureCtx(true);
       if (ctx) {
         ctx.resume().then(() => {
-          this.unlocked = true;
-          this.prewarmVoices();
-          if (this.bgmEnabled && !this.bgmTimer) {
-            this.startBgmLoop();
+          if (this.ctx && this.ctx.state === 'running') {
+            this.unlocked = true;
+            this.applyGains();
+            this.prewarmVoices();
+            if (this.bgmEnabled && !this.bgmTimer) {
+              this.startBgmLoop();
+            }
+            this.onStateChange?.();
           }
-          this.onStateChange?.();
         }).catch(() => {});
       }
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
     };
-    window.addEventListener('pointerdown', unlock, { passive: true });
-    window.addEventListener('keydown', unlock, { passive: true });
+
+    // Keep lightweight capture listeners on touchstart, touchend, click, and keydown so
+    // iOS Safari (which ignores pointerdown & re-interrupts AudioContext on backgrounding)
+    // ALWAYS unlocks and recovers audio cleanly on the very next tap!
+    window.addEventListener('touchstart', unlock, { passive: true, capture: true });
+    window.addEventListener('touchend', unlock, { passive: true, capture: true });
+    window.addEventListener('click', unlock, { passive: true, capture: true });
+    window.addEventListener('keydown', unlock, { passive: true, capture: true });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && this.ctx) {
+        if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
+          this.ctx.resume().then(() => {
+            if (this.ctx?.state === 'running' && this.bgmEnabled && !this.bgmTimer) {
+              this.startBgmLoop();
+            }
+          }).catch(() => {});
+        }
+      }
+    });
   }
 
   // ---------- Volume & Toggle Controls ----------
@@ -661,46 +736,65 @@ class SoundEngine {
     if (!meta) return;
 
     const ctx = this.ensureCtx();
-    if (!ctx || ctx.state !== 'running' || !this.voiceBus) return;
-
-    const buffer = await this.loadVoiceBuffer(resolvedKey);
-    if (!buffer) {
-      // Graceful browser speechSynthesis fallback if audio clip failed to decode
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel();
-          const utter = new SpeechSynthesisUtterance(meta.fallbackText);
-          utter.lang = 'zh-HK';
-          utter.rate = 1.12;
-          utter.volume = this.voiceVolume;
-          window.speechSynthesis.speak(utter);
-        } catch {}
-      }
-      return;
+    if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
+      try { await ctx.resume(); } catch {}
     }
 
-    // Stop previous voice clip cleanly so rapid big plays never clash
-    if (this.currentVoiceSource) {
-      try { this.currentVoiceSource.stop(); } catch {}
-      this.currentVoiceSource = null;
-    }
-
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
     const baseRate = isBeat
       ? ((charId && CHAR_BEAT_RATE[charId]) || 1.0)
       : ((charId && CHAR_VOICE_RATE[charId]) || 1.0);
-    src.playbackRate.value = baseRate;
 
-    src.connect(this.voiceBus);
-    src.onended = () => {
-      if (this.currentVoiceSource === src) this.currentVoiceSource = null;
-    };
-    this.currentVoiceSource = src;
+    // Try Web Audio decoded buffer first (lowest latency + BGM ducking)
+    if (ctx && ctx.state === 'running' && this.voiceBus) {
+      const buffer = await this.loadVoiceBuffer(resolvedKey);
+      if (buffer) {
+        if (this.currentVoiceSource) {
+          try { this.currentVoiceSource.stop(); } catch {}
+          this.currentVoiceSource = null;
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.playbackRate.value = baseRate;
+        src.connect(this.voiceBus);
+        src.onended = () => {
+          if (this.currentVoiceSource === src) this.currentVoiceSource = null;
+        };
+        this.currentVoiceSource = src;
+        const durSec = buffer.duration / baseRate;
+        this.duckBgmFor(durSec);
+        src.start(ctx.currentTime + 0.01);
+        return;
+      }
+    }
 
-    const durSec = buffer.duration / baseRate;
-    this.duckBgmFor(durSec);
-    src.start(ctx.currentTime + 0.01);
+    // Mobile HTML5 <audio> fallback (works on iOS Safari even if AudioContext was interrupted/decoding failed)
+    if (typeof Audio !== 'undefined') {
+      try {
+        if (this.currentHtmlAudio) {
+          this.currentHtmlAudio.pause();
+          this.currentHtmlAudio = null;
+        }
+        const audioEl = new Audio(meta.url);
+        audioEl.setAttribute('playsinline', '');
+        audioEl.volume = Math.max(0, Math.min(1, this.voiceVolume));
+        audioEl.playbackRate = baseRate;
+        this.currentHtmlAudio = audioEl;
+        await audioEl.play();
+        return;
+      } catch {}
+    }
+
+    // Final speechSynthesis fallback
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(meta.fallbackText);
+        utter.lang = 'zh-HK';
+        utter.rate = 1.12;
+        utter.volume = this.voiceVolume;
+        window.speechSynthesis.speak(utter);
+      } catch {}
+    }
   }
 
   // ---------- Tactile Game Sound Effects ----------
