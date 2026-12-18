@@ -189,6 +189,19 @@
                 <button id="waitingCopyBtn" type="button" class="btn btn-gold btn-sm">📋 複製邀請連結</button>
               </div>
               <div id="waitingSeatsGrid" class="waiting-seats-grid"></div>
+              <div class="waiting-timer-box">
+                <div class="waiting-timer-head">
+                  <span class="waiting-timer-lbl">⏱️ 出牌限時</span>
+                  <strong id="waitingTimerValue" class="waiting-timer-val">25 秒</strong>
+                </div>
+                <div id="waitingTimerPills" class="timer-pill-group" role="group" aria-label="設定牌枱出牌限時">
+                  <button type="button" class="timer-opt-btn" data-sec="0">不限時</button>
+                  <button type="button" class="timer-opt-btn" data-sec="15">15秒</button>
+                  <button type="button" class="timer-opt-btn active" data-sec="25">25秒</button>
+                  <button type="button" class="timer-opt-btn" data-sec="45">45秒</button>
+                  <button type="button" class="timer-opt-btn" data-sec="60">60秒</button>
+                </div>
+              </div>
               <p id="waitingHint" class="muted-text">最多 4 位真人玩家對打；未齊 4 人時，枱主可隨時補電腦開局！</p>
               <div class="waiting-actions">
                 <button id="startMatchBtn" type="button" class="btn btn-primary btn-lg">🎲 開始遊戲（空位補電腦）</button>
@@ -365,6 +378,21 @@
 
         <div class="mixer-row">
           <div class="mixer-row-top">
+            <span class="mixer-label">⏱️ 出牌倒數限時</span>
+            <span id="settingsTimerBadge" class="mixer-val">25 秒</span>
+          </div>
+          <div id="settingsTimerPills" class="timer-pill-group" role="group" aria-label="設定出牌倒數時間">
+            <button type="button" class="timer-opt-btn" data-sec="0">不限時</button>
+            <button type="button" class="timer-opt-btn" data-sec="15">15秒</button>
+            <button type="button" class="timer-opt-btn active" data-sec="25">25秒</button>
+            <button type="button" class="timer-opt-btn" data-sec="45">45秒</button>
+            <button type="button" class="timer-opt-btn" data-sec="60">60秒</button>
+          </div>
+          <p id="settingsTimerHint" class="settings-mini-hint">開新枱時自動套用；若你係房主亦會即時更新當前牌枱</p>
+        </div>
+
+        <div class="mixer-row">
+          <div class="mixer-row-top">
             <span class="mixer-label">🏷️ 顯示牌面名稱（文武牌標籤）</span>
             <button id="toggleTileNamesBtn" type="button" class="btn btn-chip" aria-pressed="true">開</button>
           </div>
@@ -379,7 +407,7 @@
 
         <div class="settings-version-bar">
           <span>天九 SKY-9 ONLINE</span>
-          <span id="appVersionBadge" class="version-pill">v2.1.0</span>
+          <span id="appVersionBadge" class="version-pill">v2.2.0</span>
         </div>
       </div>
     </div>
