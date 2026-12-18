@@ -19,6 +19,8 @@ const VOICE_CLIPS = {
   quartet: { url: '/assets/voices/quartet.m4a', fallbackText: '賀四大！大殺三方！' },
   double_tin: { url: '/assets/voices/double_tin.m4a', fallbackText: '雙天！' },
   double_dei: { url: '/assets/voices/double_dei.m4a', fallbackText: '雙地！' },
+  double_gow: { url: '/assets/voices/double_gow.m4a', fallbackText: '雙九！' },
+  double_bat: { url: '/assets/voices/double_bat.m4a', fallbackText: '雙八！' },
   beat: { url: '/assets/voices/beat_m_mature.mp3', fallbackText: '打！' },
   beat_m_mature: { url: '/assets/voices/beat_m_mature.mp3', fallbackText: '打！' },
   beat_m_young: { url: '/assets/voices/beat_m_young.mp3', fallbackText: '打！' },

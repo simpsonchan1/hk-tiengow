@@ -286,8 +286,13 @@ function triggerSuperCutIn({ kind = 'supreme', charId = myAvatar, actorName = my
     headline = `${comboLabel || '天九'}！`;
     durationMs = 1140;
   } else if (kind === 'pair') {
-    superTag = 'POWER PAIR · 文子大對';
-    headline = comboLabel === '雙天' ? '雙天壓陣！' : comboLabel === '雙地' ? '雙地出擊！' : `${comboLabel}！`;
+    const isMilPair = comboLabel.includes('武九') || comboLabel.includes('武八') || comboLabel.includes('雙9') || comboLabel.includes('雙8');
+    superTag = isMilPair ? 'POWER PAIR · 武子大對' : 'POWER PAIR · 文子大對';
+    if (comboLabel === '雙天') headline = '雙天壓陣！';
+    else if (comboLabel === '雙地') headline = '雙地出擊！';
+    else if (comboLabel.includes('武九') || comboLabel.includes('雙9')) headline = '雙九出擊！';
+    else if (comboLabel.includes('武八') || comboLabel.includes('雙8')) headline = '雙八壓陣！';
+    else headline = `${comboLabel}！`;
     durationMs = 1140;
   }
 
@@ -352,6 +357,9 @@ function getCutInKindForPlay(play) {
     return 'mixed';
   }
   if (cat === 'PAIR_CIVIL' && (c.rank === 11 || c.rank === 10)) {
+    return 'pair';
+  }
+  if (cat === 'PAIR_MILITARY' && (c.rank === 6 || c.rank === 5)) {
     return 'pair';
   }
   return null;
@@ -726,6 +734,10 @@ function getVoiceClipForPlay(play) {
   if (cat === 'PAIR_CIVIL') {
     if (c.rank === 11) return 'double_tin';
     if (c.rank === 10) return 'double_dei';
+  }
+  if (cat === 'PAIR_MILITARY') {
+    if (c.rank === 6) return 'double_gow';
+    if (c.rank === 5) return 'double_bat';
   }
   if (play.mode === 'beat') return 'beat';
   return null;
