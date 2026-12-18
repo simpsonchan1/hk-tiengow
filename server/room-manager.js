@@ -34,8 +34,16 @@ function dealCryptoUniformHands() {
   return hands.map((h) => sortHand(h));
 }
 
-const TURN_TIMEOUT_MS = 25000;
+const DEFAULT_TURN_TIMEOUT_SEC = 25;
 const TRICK_RESOLVE_MS = 1750;
+
+function sanitizeTurnTimeoutSec(val) {
+  if (val === 0 || val === '0' || val === false || val === null) return 0;
+  const n = Number(val);
+  if (!Number.isFinite(n)) return DEFAULT_TURN_TIMEOUT_SEC;
+  if (n <= 0) return 0;
+  return Math.max(10, Math.min(120, Math.round(n)));
+}
 
 function normalizeAvatarId(id) {
   if (typeof id === 'string' && HK_CHAR_BY_ID.has(id)) return id;
@@ -154,12 +162,14 @@ export class RoomManager {
     return list;
   }
 
-  createRoom(client, { title, isSolo = false, isPrivate = false } = {}) {
+  createRoom(client, { title, isSolo = false, isPrivate = false, turnTimeoutSec } = {}) {
     if (client.roomCode) {
       this.leaveRoom(client, false);
     }
     const code = genRoomCode(this.rooms);
     const cleanTitle = sanitizeText(title || `${client.name}嘅天九枱`, 28) || `${client.name}嘅天九枱`;
+    const timerSec = turnTimeoutSec === undefined ? DEFAULT_TURN_TIMEOUT_SEC : sanitizeTurnTimeoutSec(turnTimeoutSec);
+    const turnDurationMs = timerSec === 0 ? 0 : timerSec * 1000;
 
     const room = {
       code,
@@ -182,7 +192,7 @@ export class RoomManager {
       leaderSeat: 0,
       turnSeat: 0,
       turnDeadline: null,
-      turnDurationMs: TURN_TIMEOUT_MS,
+      turnDurationMs,
       turnTimer: null,
       trickPlays: [],        // [{ seat, tiles, faceUp, combo }]
       requiredCount: 0,
@@ -259,7 +269,7 @@ export class RoomManager {
     this.broadcastLobby();
   }
 
-  quickMatch(client) {
+  quickMatch(client, { turnTimeoutSec } = {}) {
     // Look for an open PUBLIC waiting room with at least 1 empty seat
     for (const room of this.rooms.values()) {
       if (room.isSoloPrivate || room.isPrivate || room.phase !== 'waiting') continue;
@@ -270,8 +280,27 @@ export class RoomManager {
         return;
       }
     }
-    // None available -> create an open waiting room
-    this.createRoom(client, { title: `${client.name}嘅公開牌枱`, isSolo: false });
+    // None available -> create an open waiting room using player's chosen timer
+    this.createRoom(client, { title: `${client.name}嘅公開牌枱`, isSolo: false, turnTimeoutSec });
+  }
+
+  setRoomTurnTimer(room, requester, seconds) {
+    if (room.hostClientId !== requester.id) {
+      this.send(requester, { type: 'error', message: '只有枱主可以修改呢張枱嘅出牌限時。' });
+      return;
+    }
+    const sec = sanitizeTurnTimeoutSec(seconds);
+    room.turnDurationMs = sec === 0 ? 0 : sec * 1000;
+    const label = sec === 0 ? '不限時（已關閉）' : `${sec} 秒`;
+    this.pushSystemChat(room, `⏱️ 枱主已將出牌限時設為：${label}。`);
+
+    if (room.phase === 'playing' && !room.trickResolving) {
+      const currentSeat = room.seats[room.turnSeat];
+      if (currentSeat && !currentSeat.isAi) {
+        this.armCurrentTurn(room);
+      }
+    }
+    this.broadcastRoomState(room);
   }
 
   reconnectRoom(client, { code, token }) {
@@ -692,7 +721,13 @@ export class RoomManager {
       return;
     }
 
-    // Authoritative human turn countdown (25s) -> auto-plays legal move on timeout
+    // Timer disabled (0 ms) -> unlimited thinking time for human players
+    if (!room.turnDurationMs || room.turnDurationMs <= 0) {
+      room.turnDeadline = null;
+      return;
+    }
+
+    // Authoritative human turn countdown -> auto-plays legal move on timeout
     room.turnDeadline = Date.now() + room.turnDurationMs;
     const t = setTimeout(() => {
       room.timers.delete(t);
@@ -966,6 +1001,7 @@ export class RoomManager {
           title: msg.title,
           isSolo: Boolean(msg.isSolo),
           isPrivate: Boolean(msg.isPrivate),
+          turnTimeoutSec: msg.turnTimeoutSec,
         });
         break;
       }
@@ -978,7 +1014,12 @@ export class RoomManager {
       case 'quick_match': {
         if (msg.name) client.name = sanitizeText(msg.name, 16) || client.name;
         if (msg.avatar) client.avatar = normalizeAvatarId(msg.avatar);
-        this.quickMatch(client);
+        this.quickMatch(client, { turnTimeoutSec: msg.turnTimeoutSec });
+        break;
+      }
+      case 'set_turn_timer': {
+        const room = this.rooms.get(client.roomCode);
+        if (room) this.setRoomTurnTimer(room, client, msg.seconds);
         break;
       }
       case 'leave_room': {
