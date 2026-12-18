@@ -10,59 +10,78 @@
  *   6. Independent persistent volume & toggle controls for BGM, SFX, and Voice
  */
 
-const VOICE_CLIPS = {
-  tin_gow: { url: '/assets/voices/tin_gow.m4a', fallbackText: '天九！' },
-  dei_bat: { url: '/assets/voices/dei_bat.m4a', fallbackText: '地八！' },
-  yan_chat: { url: '/assets/voices/yan_chat.m4a', fallbackText: '人七！' },
-  woh_ng: { url: '/assets/voices/woh_ng.m4a', fallbackText: '和五！' },
-  supreme: { url: '/assets/voices/supreme.m4a', fallbackText: '至尊無敵！山雞出動！' },
-  quartet: { url: '/assets/voices/quartet.m4a', fallbackText: '賀四大！大殺三方！' },
-  double_tin: { url: '/assets/voices/double_tin.m4a', fallbackText: '雙天！' },
-  double_dei: { url: '/assets/voices/double_dei.m4a', fallbackText: '雙地！' },
-  double_gow: { url: '/assets/voices/double_gow.m4a', fallbackText: '雙九！' },
-  double_bat: { url: '/assets/voices/double_bat.m4a', fallbackText: '雙八！' },
-  beat: { url: '/assets/voices/beat_m_mature.mp3', fallbackText: '打！' },
-  beat_m_mature: { url: '/assets/voices/beat_m_mature.mp3', fallbackText: '打！' },
-  beat_m_young: { url: '/assets/voices/beat_m_young.mp3', fallbackText: '打！' },
-  beat_f_mature: { url: '/assets/voices/beat_f_mature.mp3', fallbackText: '打！' },
-  beat_f_young: { url: '/assets/voices/beat_f_young.mp3', fallbackText: '打！' },
-  win_round: { url: '/assets/voices/win_round.m4a', fallbackText: '結牌贏咗！多謝老闆！' },
+// Age & gender voice group per character (matches our 4 studio Cantonese voice groups)
+const CHAR_VOICE_GROUP = {
+  hk_kungfu: 'm_mature',       // 功夫雀聖 — mature male
+  hk_construction: 'm_mature', // 地盤佬 — mature male
+  hk_taxi: 'm_mature',         // 的士大佬 — mature male
+  hk_delivery: 'm_young',      // 外賣仔 — young male
+  hk_liondance: 'm_young',     // 醒獅少年 — young male
+  hk_pauje: 'f_mature',        // 包租婆 — mature female
+  hk_dimsum: 'f_mature',       // 點心阿姐 — mature female
+  hk_student: 'f_young',       // 魚蛋妹 — young female
 };
 
-// Age & gender matched custom Cantonese "打！" voice per character
-const CHAR_BEAT_VOICE = {
-  hk_construction: 'beat_m_mature', // 地盤佬 — mature male
-  hk_taxi: 'beat_m_mature',         // 的士大佬 — mature male
-  hk_kungfu: 'beat_m_mature',       // 功夫雀聖 — mature male
-  hk_delivery: 'beat_m_young',      // 外賣仔 — young male
-  hk_liondance: 'beat_m_young',     // 醒獅少年 — young male
-  hk_pauje: 'beat_f_mature',        // 包租婆 — mature female
-  hk_dimsum: 'beat_f_mature',       // 點心阿姐 — mature female
-  hk_student: 'beat_f_young',       // 魚蛋妹 — young female
+const GROUPED_CALLOUT_TEXT = {
+  beat: '打！',
+  tin_gow: '天九！',
+  dei_bat: '地八！',
+  yan_chat: '人七！',
+  woh_ng: '和五！',
+  double_tin: '雙天！',
+  double_dei: '雙地！',
+  double_gow: '雙九！',
+  double_bat: '雙八！',
+  supreme: '至尊無敵！山雞出動！',
+  quartet: '賀四大！大殺三方！',
 };
 
-// Subtle natural rate tweaks for custom recorded "打！" clips (stays natural!)
-const CHAR_BEAT_RATE = {
-  hk_construction: 0.95,
+const CHAR_SELECT_TEXT = {
+  hk_kungfu: '天下牌技，唯快不破！',
+  hk_construction: '落完地盤開一局，出牌夠晒力！',
+  hk_dimsum: '新鮮熱辣，食糊飲茶啦！',
+  hk_student: '篤完咖喱魚蛋，就嚟大殺三方！',
+  hk_pauje: '唔好阻住我收租同結牌！',
+  hk_taxi: '紅隧塞車都唔怕，最怕冇至尊！',
+  hk_delivery: '外賣送到！順手執多幾棟！',
+  hk_liondance: '咚咚撐！開局大吉大利！',
+};
+
+const CHAR_WIN_TEXT = {
+  hk_kungfu: '承讓！人品好，自然牌品好！',
+  hk_construction: '地盤佬，地盤！打天九，天九！',
+  hk_dimsum: '多謝老闆！請番你食蝦餃燒賣啦！',
+  hk_student: '耶！贏晒！夠我食十串咖喱魚蛋！',
+  hk_pauje: '交租囉！唔好走數呀，多謝晒！',
+  hk_taxi: '過海隧道錢都賺返晒，多謝老闆！',
+  hk_delivery: '搞掂！又執一鋪，仲快過送外賣！',
+  hk_liondance: '好嘢！大吉大利，全場贏晒！',
+};
+
+// Build full studio Cantonese VO registry (16 character Select/Win + 44 grouped callouts = 60 MP3 clips)
+const VOICE_CLIPS = {};
+for (const [charId, text] of Object.entries(CHAR_SELECT_TEXT)) {
+  VOICE_CLIPS[`select_${charId}`] = { url: `/assets/voices/select_${charId}.mp3?v=24`, fallbackText: text };
+}
+for (const [charId, text] of Object.entries(CHAR_WIN_TEXT)) {
+  VOICE_CLIPS[`win_${charId}`] = { url: `/assets/voices/win_${charId}.mp3?v=24`, fallbackText: text };
+}
+for (const group of ['m_mature', 'm_young', 'f_mature', 'f_young']) {
+  for (const [callout, text] of Object.entries(GROUPED_CALLOUT_TEXT)) {
+    VOICE_CLIPS[`${callout}_${group}`] = { url: `/assets/voices/${callout}_${group}.mp3?v=24`, fallbackText: text };
+  }
+}
+
+// Gentle natural rate polish only when characters share a grouped callout clip (Select & Win always play at 1.0x!)
+const CHAR_GROUP_RATE = {
+  hk_construction: 0.96,
   hk_taxi: 0.99,
-  hk_kungfu: 1.03,
+  hk_kungfu: 1.02,
   hk_delivery: 0.99,
   hk_liondance: 1.03,
-  hk_pauje: 0.96,
+  hk_pauje: 0.97,
   hk_dimsum: 1.03,
   hk_student: 1.0,
-};
-
-// Distinct character vocal timbre via subtle playbackRate tuning
-const CHAR_VOICE_RATE = {
-  hk_construction: 0.86, // 地盤佬 — deep rugged
-  hk_taxi: 0.89,         // 的士大佬 — laid-back deeper tone
-  hk_kungfu: 0.93,       // 功夫雀聖 — cool composed
-  hk_pauje: 0.96,        // 包租婆 — bold commanding
-  hk_delivery: 0.99,     // 外賣仔 — punchy energetic
-  hk_liondance: 1.02,    // 醒獅少年 — bright youthful
-  hk_dimsum: 1.05,       // 點心阿姐 — warm cheerful
-  hk_student: 1.11,      // 魚蛋妹 — lively bright
 };
 
 // MIDI note helper -> Hz
@@ -685,12 +704,13 @@ class SoundEngine {
     harm.stop(startTime + duration + 0.03);
   }
 
-  // ---------- Cantonese Character Voice Player (Pre-Cached .m4a + BGM Ducking) ----------
+  // ---------- Cantonese Character Voice Player (Pre-Cached Studio MP3 + BGM Ducking) ----------
   prewarmVoices() {
     if (this.voicesPrewarmed || !this.voiceEnabled || !this.ctx) return;
     this.voicesPrewarmed = true;
-    for (const key of Object.keys(VOICE_CLIPS)) {
-      this.loadVoiceBuffer(key).catch(() => {});
+    // Prewarm the 8 character select clips first for instant Street Fighter front-page response
+    for (const charId of Object.keys(CHAR_SELECT_TEXT)) {
+      this.loadVoiceBuffer(`select_${charId}`).catch(() => {});
     }
   }
 
@@ -730,10 +750,22 @@ class SoundEngine {
 
   async playVoice(clipKey, charId = null) {
     if (!this.voiceEnabled || this.voiceVolume <= 0) return;
-    const isBeat = clipKey === 'beat';
-    const resolvedKey = isBeat && charId && CHAR_BEAT_VOICE[charId]
-      ? CHAR_BEAT_VOICE[charId]
-      : clipKey;
+    const safeChar = charId && CHAR_VOICE_GROUP[charId] ? charId : 'hk_kungfu';
+    const group = CHAR_VOICE_GROUP[safeChar] || 'm_mature';
+
+    let resolvedKey = clipKey;
+    let isDedicatedCharClip = false;
+
+    if (clipKey === 'select') {
+      resolvedKey = `select_${safeChar}`;
+      isDedicatedCharClip = true;
+    } else if (clipKey === 'win_round') {
+      resolvedKey = `win_${safeChar}`;
+      isDedicatedCharClip = true;
+    } else if (GROUPED_CALLOUT_TEXT[clipKey]) {
+      resolvedKey = `${clipKey}_${group}`;
+    }
+
     const meta = VOICE_CLIPS[resolvedKey];
     if (!meta) return;
 
@@ -742,9 +774,9 @@ class SoundEngine {
       try { await ctx.resume(); } catch {}
     }
 
-    const baseRate = isBeat
-      ? ((charId && CHAR_BEAT_RATE[charId]) || 1.0)
-      : ((charId && CHAR_VOICE_RATE[charId]) || 1.0);
+    const baseRate = isDedicatedCharClip
+      ? 1.0
+      : (CHAR_GROUP_RATE[safeChar] || 1.0);
 
     // Try Web Audio decoded buffer first (lowest latency + BGM ducking)
     if (ctx && ctx.state === 'running' && this.voiceBus) {

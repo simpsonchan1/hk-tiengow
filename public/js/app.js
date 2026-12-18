@@ -1689,7 +1689,7 @@ el.avatarPicker.addEventListener('click', (e) => {
   saveProfile();
   sound.ensureCtx(true);
   sound.playDealTick(idx);
-  sound.playVoice('beat', myAvatar);
+  sound.playVoice('select', myAvatar);
   sendWs({ type: 'set_profile', name: myName, avatar: myAvatar });
 });
 
