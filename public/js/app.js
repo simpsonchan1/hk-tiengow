@@ -1038,6 +1038,12 @@ function onRoomState(state) {
     el.hudRoundInfo.textContent = `第 ${state.roundNumber} 局 · 莊家：${banker?.name || ''} (${streakTxt})`;
   }
 
+  // Sync own avatar on reconnect so local test buttons always match active seat
+  const mySeatAvatar = state.seats?.[state.mySeat]?.avatar;
+  if (mySeatAvatar && mySeatAvatar !== myAvatar) {
+    myAvatar = mySeatAvatar;
+  }
+
   renderSeats(state);
   renderTrickBoard(state, newlyPlayedSeq);
   renderOverlays(state, justFinishedRound);
@@ -1560,7 +1566,9 @@ document.addEventListener('keydown', (e) => {
     myAvatar = HK_CHARACTERS[nextIdx].id;
     renderCharacterPicker();
     saveProfile();
+    sound.ensureCtx(true);
     sound.playDealTick(nextIdx);
+    sound.playVoice('select', myAvatar);
     sendWs({ type: 'set_profile', name: myName, avatar: myAvatar });
   }
 });

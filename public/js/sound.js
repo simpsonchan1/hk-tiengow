@@ -10,18 +10,6 @@
  *   6. Independent persistent volume & toggle controls for BGM, SFX, and Voice
  */
 
-// Age & gender group for the 4 custom human "打！" recordings
-const CHAR_BEAT_GROUP = {
-  hk_kungfu: 'm_mature',
-  hk_construction: 'm_mature',
-  hk_taxi: 'm_mature',
-  hk_delivery: 'm_young',
-  hk_liondance: 'm_young',
-  hk_pauje: 'f_mature',
-  hk_dimsum: 'f_mature',
-  hk_student: 'f_young',
-};
-
 // Dedicated unique ElevenLabs v4 voice suffix for ALL 8 characters across all 10 signature callouts!
 const CHAR_CALLOUT_SUFFIX = {
   hk_kungfu: 'm_mature',           // Conrad (功夫雀聖)
@@ -32,6 +20,17 @@ const CHAR_CALLOUT_SUFFIX = {
   hk_taxi: 'hk_taxi',              // MJ voice (的士大佬)
   hk_delivery: 'm_young',          // Ming (外賣仔)
   hk_liondance: 'hk_liondance',    // CY (醒獅少年)
+};
+
+export const CHAR_VOICE_ACTOR_LABEL = {
+  hk_kungfu: 'Conrad（沉穩宗師）',
+  hk_construction: 'Wognlee（豪爽大叔）',
+  hk_dimsum: 'Cathy（親切酒樓姐）',
+  hk_student: 'Lily L（活潑少女）',
+  hk_pauje: 'Stardust（霸氣包租婆）',
+  hk_taxi: 'MJ voice（自家 Clone）',
+  hk_delivery: 'Ming（沙啞活力仔）',
+  hk_liondance: 'CY（熱血醒獅少年）',
 };
 
 const SIGNATURE_CALLOUT_TEXT = {
@@ -86,6 +85,26 @@ for (const suffix of Object.values(CHAR_CALLOUT_SUFFIX)) {
   for (const [callout, text] of Object.entries(SIGNATURE_CALLOUT_TEXT)) {
     VOICE_CLIPS[`${callout}_${suffix}`] = { url: `/assets/voices/${callout}_${suffix}.mp3?v=251`, fallbackText: text };
   }
+}
+
+export function getCharacterVoManifest(charId) {
+  const safeChar = charId && CHAR_CALLOUT_SUFFIX[charId] ? charId : 'hk_kungfu';
+  const suffix = CHAR_CALLOUT_SUFFIX[safeChar];
+  return [
+    { clipKey: 'select', label: '🎭 選角出場', text: CHAR_SELECT_TEXT[safeChar], file: `select_${safeChar}.mp3` },
+    { clipKey: 'win_round', label: '🏆 贏波金句', text: CHAR_WIN_TEXT[safeChar], file: `win_${safeChar}.mp3` },
+    { clipKey: 'beat', label: '⚡ 壓大「打！」', text: safeChar === 'hk_taxi' ? '打呀！' : '打！', file: `beat_${safeChar}.mp3` },
+    { clipKey: 'tin_gow', label: '🀄 天九', text: SIGNATURE_CALLOUT_TEXT.tin_gow, file: `tin_gow_${suffix}.mp3` },
+    { clipKey: 'dei_bat', label: '🀄 地八', text: SIGNATURE_CALLOUT_TEXT.dei_bat, file: `dei_bat_${suffix}.mp3` },
+    { clipKey: 'yan_chat', label: '🀄 人七', text: SIGNATURE_CALLOUT_TEXT.yan_chat, file: `yan_chat_${suffix}.mp3` },
+    { clipKey: 'woh_ng', label: '🀄 和五', text: SIGNATURE_CALLOUT_TEXT.woh_ng, file: `woh_ng_${suffix}.mp3` },
+    { clipKey: 'double_tin', label: '✨ 雙天', text: SIGNATURE_CALLOUT_TEXT.double_tin, file: `double_tin_${suffix}.mp3` },
+    { clipKey: 'double_dei', label: '✨ 雙地', text: SIGNATURE_CALLOUT_TEXT.double_dei, file: `double_dei_${suffix}.mp3` },
+    { clipKey: 'double_gow', label: '✨ 雙九', text: SIGNATURE_CALLOUT_TEXT.double_gow, file: `double_gow_${suffix}.mp3` },
+    { clipKey: 'double_bat', label: '✨ 雙八', text: SIGNATURE_CALLOUT_TEXT.double_bat, file: `double_bat_${suffix}.mp3` },
+    { clipKey: 'supreme', label: '👑 至尊無敵', text: SIGNATURE_CALLOUT_TEXT.supreme, file: `supreme_${suffix}.mp3` },
+    { clipKey: 'quartet', label: '🔥 賀四大', text: SIGNATURE_CALLOUT_TEXT.quartet, file: `quartet_${suffix}.mp3` },
+  ];
 }
 
 // MIDI note helper -> Hz
@@ -169,6 +188,7 @@ class SoundEngine {
     this.voiceLoading = new Map();
     this.currentVoiceSource = null;
     this.currentHtmlAudio = null;
+    this.voiceRequestId = 0;
     this.voicesPrewarmed = false;
     this.iosSessionPrimed = false;
     this.unlockBound = false;
@@ -752,8 +772,20 @@ class SoundEngine {
     this.bgmDuck.gain.setTargetAtTime(1.0, now + Math.max(0.35, seconds), 0.18);
   }
 
+  stopCurrentVoice() {
+    this.voiceRequestId += 1;
+    if (this.currentVoiceSource) {
+      try { this.currentVoiceSource.stop(); } catch {}
+      this.currentVoiceSource = null;
+    }
+    if (this.currentHtmlAudio) {
+      try { this.currentHtmlAudio.pause(); } catch {}
+      this.currentHtmlAudio = null;
+    }
+  }
+
   async playVoice(clipKey, charId = null) {
-    if (!this.voiceEnabled || this.voiceVolume <= 0) return;
+    if (!this.voiceEnabled || this.voiceVolume <= 0) return 0;
     const safeChar = charId && CHAR_CALLOUT_SUFFIX[charId] ? charId : 'hk_kungfu';
 
     let resolvedKey = clipKey;
@@ -769,22 +801,31 @@ class SoundEngine {
     }
 
     const meta = VOICE_CLIPS[resolvedKey];
-    if (!meta) return;
+    if (!meta) return 0;
+
+    // Monotonic request ID prevents slow-loading older clips from playing out-of-order on top of newer actors!
+    const reqId = ++this.voiceRequestId;
 
     const ctx = this.ensureCtx();
     if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
       try { await ctx.resume(); } catch {}
     }
+    if (reqId !== this.voiceRequestId) return 0;
 
     const baseRate = 1.0;
 
     // Try Web Audio decoded buffer first (lowest latency + BGM ducking)
     if (ctx && ctx.state === 'running' && this.voiceBus) {
       const buffer = await this.loadVoiceBuffer(resolvedKey);
+      if (reqId !== this.voiceRequestId) return 0;
       if (buffer) {
         if (this.currentVoiceSource) {
           try { this.currentVoiceSource.stop(); } catch {}
           this.currentVoiceSource = null;
+        }
+        if (this.currentHtmlAudio) {
+          try { this.currentHtmlAudio.pause(); } catch {}
+          this.currentHtmlAudio = null;
         }
         const src = ctx.createBufferSource();
         src.buffer = buffer;
@@ -797,13 +838,18 @@ class SoundEngine {
         const durSec = buffer.duration / baseRate;
         this.duckBgmFor(durSec);
         src.start(ctx.currentTime + 0.01);
-        return;
+        return durSec;
       }
     }
 
     // Mobile HTML5 <audio> fallback (works on iOS Safari even if AudioContext was interrupted/decoding failed)
     if (typeof Audio !== 'undefined') {
       try {
+        if (reqId !== this.voiceRequestId) return 0;
+        if (this.currentVoiceSource) {
+          try { this.currentVoiceSource.stop(); } catch {}
+          this.currentVoiceSource = null;
+        }
         if (this.currentHtmlAudio) {
           this.currentHtmlAudio.pause();
           this.currentHtmlAudio = null;
@@ -814,21 +860,24 @@ class SoundEngine {
         audioEl.playbackRate = baseRate;
         this.currentHtmlAudio = audioEl;
         await audioEl.play();
-        return;
+        return Number.isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : 1.5;
       } catch {}
     }
 
     // Final speechSynthesis fallback
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
+        if (reqId !== this.voiceRequestId) return 0;
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(meta.fallbackText);
         utter.lang = 'zh-HK';
         utter.rate = 1.12;
         utter.volume = this.voiceVolume;
         window.speechSynthesis.speak(utter);
+        return 1.5;
       } catch {}
     }
+    return 0;
   }
 
   // ---------- Tactile Game Sound Effects ----------
