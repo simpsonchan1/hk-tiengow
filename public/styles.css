@@ -2812,6 +2812,434 @@ input[type="text"] {
   font-weight: 900;
 }
 
+/* ==========================================================================
+   STREET FIGHTER SUPER MOVE CUT-IN (至尊 / 賀四大 半身立繪必殺特寫)
+   Uses Top-Layer popover="manual" so it renders smoothly even above dialogs!
+   ========================================================================== */
+.super-cutin-layer {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 9999;
+}
+.super-cutin-layer:not(.active) {
+  display: none;
+}
+.super-cutin-layer.active {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cutin-backdrop-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(253, 224, 71, 0.25), rgba(2, 6, 12, 0.78) 68%);
+  animation: cutInBackdrop 1.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.super-cutin-layer.kind-quartet .cutin-backdrop-flash {
+  background: radial-gradient(circle at 50% 50%, rgba(239, 68, 68, 0.34), rgba(10, 4, 6, 0.8) 68%);
+}
+.cutin-band {
+  position: relative;
+  width: 112vw;
+  min-height: clamp(190px, 32dvh, 290px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 3vw, 36px);
+  padding: 14px clamp(20px, 6vw, 70px);
+  transform: rotate(-3.2deg);
+  background:
+    repeating-linear-gradient(-22deg, rgba(255, 255, 255, 0.06) 0 14px, transparent 14px 28px),
+    linear-gradient(95deg, #1a0b04 0%, #78350f 32%, #b45309 52%, #1c0f05 100%);
+  border-top: 4px solid #fef08a;
+  border-bottom: 4px solid #fef08a;
+  box-shadow:
+    0 0 55px rgba(251, 191, 36, 0.85),
+    inset 0 0 40px rgba(0, 0, 0, 0.65);
+  animation: cutInBandSlash 1.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.super-cutin-layer.kind-quartet .cutin-band {
+  background:
+    repeating-linear-gradient(-22deg, rgba(255, 255, 255, 0.06) 0 14px, transparent 14px 28px),
+    linear-gradient(95deg, #1f0507 0%, #991b1b 32%, #dc2626 52%, #240709 100%);
+  border-top-color: #fde68a;
+  border-bottom-color: #fde68a;
+  box-shadow:
+    0 0 60px rgba(239, 68, 68, 0.9),
+    inset 0 0 40px rgba(0, 0, 0, 0.65);
+}
+.cutin-speedlines {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.32) 48%, transparent 100%);
+  animation: cutInFlashSweep 0.55s ease-out forwards;
+}
+.cutin-portrait-wrap {
+  position: relative;
+  flex-shrink: 0;
+  transform: rotate(3.2deg);
+  animation: cutInPortraitSlide 1.48s cubic-bezier(0.15, 1, 0.3, 1) forwards;
+}
+.cutin-portrait-img {
+  display: block;
+  height: clamp(190px, 34dvh, 300px);
+  width: auto;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 14px;
+  border: 3.5px solid #fef08a;
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.85),
+    0 0 36px rgba(253, 224, 71, 0.85);
+}
+.cutin-text-block {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  transform: rotate(3.2deg);
+  max-width: min(560px, 56vw);
+  animation: cutInTextSlam 1.48s cubic-bezier(0.15, 1, 0.3, 1) forwards;
+}
+.cutin-super-tag {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 5px;
+  background: #fef08a;
+  color: #18181b;
+  font-size: clamp(0.7rem, 1.3vw, 0.88rem);
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  transform: skewX(-12deg);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+.cutin-headline {
+  margin: 0;
+  font-size: clamp(1.9rem, 5.2vw, 3.7rem);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1.02;
+  letter-spacing: 0.04em;
+  background: linear-gradient(180deg, #ffffff 0%, #fef08a 58%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 5px 14px rgba(0, 0, 0, 0.85));
+}
+.cutin-actor-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.cutin-actor-name {
+  font-size: clamp(0.95rem, 1.8vw, 1.3rem);
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+}
+.cutin-tiles-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.52);
+  border: 1px solid rgba(254, 240, 138, 0.5);
+}
+.cutin-tiles-strip .domino-svg {
+  height: clamp(34px, 5.6dvh, 52px);
+  width: auto;
+  aspect-ratio: 1 / 2;
+}
+
+@keyframes cutInBackdrop {
+  0%   { opacity: 0; }
+  12%  { opacity: 1; }
+  82%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes cutInBandSlash {
+  0%   { opacity: 0; transform: rotate(-3.2deg) scaleY(0.15) translateX(-18%); }
+  14%  { opacity: 1; transform: rotate(-3.2deg) scaleY(1.04) translateX(0); }
+  22%  { opacity: 1; transform: rotate(-3.2deg) scaleY(1) translateX(0); }
+  82%  { opacity: 1; transform: rotate(-3.2deg) scaleY(1) translateX(0); }
+  100% { opacity: 0; transform: rotate(-3.2deg) scaleY(0.45) translateX(22%); }
+}
+@keyframes cutInPortraitSlide {
+  0%   { opacity: 0; transform: rotate(3.2deg) translateX(-110px) scale(1.18); }
+  18%  { opacity: 1; transform: rotate(3.2deg) translateX(0) scale(1); }
+  80%  { opacity: 1; transform: rotate(3.2deg) translateX(0) scale(1.03); }
+  100% { opacity: 0; transform: rotate(3.2deg) translateX(70px) scale(0.95); }
+}
+@keyframes cutInTextSlam {
+  0%   { opacity: 0; transform: rotate(3.2deg) translateX(100px) scale(1.22); }
+  18%  { opacity: 1; transform: rotate(3.2deg) translateX(0) scale(1); }
+  80%  { opacity: 1; transform: rotate(3.2deg) translateX(0) scale(1.02); }
+  100% { opacity: 0; transform: rotate(3.2deg) translateX(-60px) scale(0.95); }
+}
+@keyframes cutInFlashSweep {
+  0%   { opacity: 0.9; transform: translateX(-100%); }
+  100% { opacity: 0; transform: translateX(120%); }
+}
+
+/* ==========================================================================
+   INTERACTIVE 3-MINUTE TUTORIAL DIALOG (.tut-dialog)
+   ========================================================================== */
+.sf-tut-pill {
+  margin-left: 4px;
+  white-space: nowrap;
+}
+.tut-dialog {
+  width: min(620px, 95vw);
+  max-height: 90dvh;
+}
+.tut-body {
+  padding: 14px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  overflow-y: auto;
+  max-height: calc(90dvh - 76px);
+}
+.tut-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tut-progress-bar {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.tut-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #fde047);
+  transition: width 0.25s ease;
+}
+.tut-stage-badge {
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: var(--gold-bright);
+  white-space: nowrap;
+}
+.tut-stage-title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: #fff;
+}
+.tut-stage-prompt {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+.tut-mini-felt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at center, #113a2a 0%, #081f16 85%);
+  border: 2px solid rgba(234, 185, 73, 0.48);
+}
+.tut-table-label {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #fef08a;
+  text-align: center;
+}
+.tut-table-tiles {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.tut-tile-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.tut-tile-unit .domino-svg {
+  height: 72px;
+  width: auto;
+  aspect-ratio: 1 / 2;
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.55));
+}
+.tut-lead-pill {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.18);
+  border: 1px solid #fbbf24;
+  color: #fef08a;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+.tut-hand-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.tut-hand-hint {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+.tut-hand-row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+.tut-hand-btn .domino-svg {
+  height: 82px;
+  width: auto;
+}
+.tut-action-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 2px;
+}
+.tut-scoring-card {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.tut-score-chip {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(15, 36, 27, 0.85);
+  border: 1px solid rgba(234, 185, 73, 0.35);
+  font-size: 0.8rem;
+  color: #e2e8f0;
+  text-align: center;
+}
+.tut-score-chip b {
+  color: var(--gold-bright);
+}
+.tut-quiz-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tut-quiz-btn {
+  width: 100%;
+  text-align: left;
+  padding: 11px 14px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  background: rgba(7, 20, 15, 0.9);
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.tut-quiz-btn:hover:not(:disabled) {
+  border-color: var(--gold-bright);
+  background: rgba(234, 185, 73, 0.14);
+}
+.tut-quiz-btn.is-correct {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.2);
+  color: #a7f3d0;
+}
+.tut-feedback {
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.45;
+}
+.tut-feedback.ok {
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid #34d399;
+  color: #a7f3d0;
+}
+.tut-feedback.err {
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid #f87171;
+  color: #fecaca;
+}
+.tut-footer-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.tut-skip-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.tut-done-banner {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 820px) {
+  .cutin-band {
+    min-height: 165px;
+    padding: 10px 18px;
+    gap: 18px;
+  }
+  .cutin-portrait-img {
+    height: 146px;
+  }
+  .cutin-headline {
+    font-size: 1.55rem;
+  }
+  .cutin-tiles-strip .domino-svg {
+    height: 32px;
+  }
+  .tut-tile-unit .domino-svg {
+    height: 58px;
+  }
+  .tut-hand-btn .domino-svg {
+    height: 68px;
+  }
+  .tut-scoring-card {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cutin-backdrop-flash,
+  .cutin-band,
+  .cutin-portrait-wrap,
+  .cutin-text-block,
+  .cutin-speedlines {
+    animation-duration: 0.01ms !important;
+  }
+}
+
 /* Native <dialog> Reference Chart (Modern Web Guidance compliant) */
 dialog:modal {
   overscroll-behavior: contain;

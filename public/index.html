@@ -56,6 +56,9 @@
           <span class="sf-arcade-tag">PLAYER SELECT</span>
           <h1 class="sf-main-title">揀選你的香港雀神</h1>
         </div>
+        <button id="openTutorialBtn" type="button" class="btn btn-gold-soft btn-sm sf-tut-pill" aria-controls="tutorialDialog">
+          🎓 <span class="btn-lbl-long">3 分鐘新手教學</span><span class="btn-lbl-short">教學</span>
+        </button>
       </div>
 
       <!-- Street Fighter Character Select Stage: Big Half-Body Showcase -> Single-Row 8 Fighters -> 3 Action Buttons -->
@@ -401,13 +404,14 @@
         <div class="mixer-footer">
           <button id="toggleMasterMuteBtn" type="button" class="btn btn-danger-soft btn-sm">🔇 全部靜音</button>
           <button id="testBeatVoiceBtn" type="button" class="btn btn-primary btn-sm">🗣️ 試聽「打！」</button>
-          <button id="testVoiceBtn" type="button" class="btn btn-gold-soft btn-sm">👑 試聽「至尊」</button>
+          <button id="testCutInBtn" type="button" class="btn btn-gold-soft btn-sm">⚡ 預覽必殺特寫</button>
+          <button id="settingsTutorialBtn" type="button" class="btn btn-emerald btn-sm">🎓 新手教學</button>
           <button id="testClackBtn" type="button" class="btn btn-ghost btn-sm">🀄 骨牌聲</button>
         </div>
 
         <div class="settings-version-bar">
           <span>天九 SKY-9 ONLINE</span>
-          <span id="appVersionBadge" class="version-pill">v2.2.0</span>
+          <span id="appVersionBadge" class="version-pill">v2.3.0</span>
         </div>
       </div>
     </div>
@@ -432,6 +436,25 @@
       </form>
     </div>
   </dialog>
+
+  <!-- Native Modal Popup Window: Interactive 3-Minute Tutorial -->
+  <dialog id="tutorialDialog" class="audio-dialog tut-dialog" closedby="any" aria-labelledby="tutorialDialogTitle">
+    <div class="audio-dialog-shell">
+      <div class="audio-dialog-header">
+        <div>
+          <h2 id="tutorialDialogTitle" class="audio-dialog-title">🎓 3 分鐘互動式天九實戰教學</h2>
+          <p class="audio-dialog-sub">親手落牌 5 關，即刻學識正宗廣東打天九！</p>
+        </div>
+        <form method="dialog">
+          <button id="closeTutorialBtn" type="submit" class="cs-close-x" aria-label="關閉新手教學" autofocus>✕</button>
+        </form>
+      </div>
+      <div id="tutorialBody" class="tut-body"></div>
+    </div>
+  </dialog>
+
+  <!-- Top-Layer Street Fighter Super Cut-In Banner (至尊 / 賀四大) -->
+  <div id="superCutInLayer" class="super-cutin-layer" popover="manual" aria-hidden="true"></div>
 
   <script type="module" src="/js/app.js"></script>
 </body>
