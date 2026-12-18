@@ -10,20 +10,31 @@
  *   6. Independent persistent volume & toggle controls for BGM, SFX, and Voice
  */
 
-// Age & gender voice group per character (matches our 4 studio Cantonese voice groups)
-const CHAR_VOICE_GROUP = {
-  hk_kungfu: 'm_mature',       // 功夫雀聖 — mature male
-  hk_construction: 'm_mature', // 地盤佬 — mature male
-  hk_taxi: 'm_mature',         // 的士大佬 — mature male
-  hk_delivery: 'm_young',      // 外賣仔 — young male
-  hk_liondance: 'm_young',     // 醒獅少年 — young male
-  hk_pauje: 'f_mature',        // 包租婆 — mature female
-  hk_dimsum: 'f_mature',       // 點心阿姐 — mature female
-  hk_student: 'f_young',       // 魚蛋妹 — young female
+// Age & gender group for the 4 custom human "打！" recordings
+const CHAR_BEAT_GROUP = {
+  hk_kungfu: 'm_mature',
+  hk_construction: 'm_mature',
+  hk_taxi: 'm_mature',
+  hk_delivery: 'm_young',
+  hk_liondance: 'm_young',
+  hk_pauje: 'f_mature',
+  hk_dimsum: 'f_mature',
+  hk_student: 'f_young',
 };
 
-const GROUPED_CALLOUT_TEXT = {
-  beat: '打！',
+// Dedicated unique ElevenLabs v4 voice suffix for ALL 8 characters across all 10 signature callouts!
+const CHAR_CALLOUT_SUFFIX = {
+  hk_kungfu: 'm_mature',           // Conrad (功夫雀聖)
+  hk_construction: 'hk_construction', // Wognlee (地盤佬)
+  hk_dimsum: 'hk_dimsum',          // Cathy (點心阿姐)
+  hk_student: 'f_young',           // Lily L (魚蛋妹)
+  hk_pauje: 'f_mature',            // Stardust (包租婆)
+  hk_taxi: 'hk_taxi',              // MJ voice (的士大佬)
+  hk_delivery: 'm_young',          // Ming (外賣仔)
+  hk_liondance: 'hk_liondance',    // CY (醒獅少年)
+};
+
+const SIGNATURE_CALLOUT_TEXT = {
   tin_gow: '天九！',
   dei_bat: '地八！',
   yan_chat: '人七！',
@@ -58,28 +69,32 @@ const CHAR_WIN_TEXT = {
   hk_liondance: '好嘢！大吉大利，全場贏晒！',
 };
 
-// Build full studio Cantonese VO registry (16 character Select/Win + 44 grouped callouts = 60 MP3 clips)
+// Build full 100-clip studio Cantonese VO registry:
+// 16 character Select/Win + 80 dedicated per-character callouts (8 chars x 10 moves) + 4 human "打！"
 const VOICE_CLIPS = {};
 for (const [charId, text] of Object.entries(CHAR_SELECT_TEXT)) {
-  VOICE_CLIPS[`select_${charId}`] = { url: `/assets/voices/select_${charId}.mp3?v=24`, fallbackText: text };
+  VOICE_CLIPS[`select_${charId}`] = { url: `/assets/voices/select_${charId}.mp3?v=25`, fallbackText: text };
 }
 for (const [charId, text] of Object.entries(CHAR_WIN_TEXT)) {
-  VOICE_CLIPS[`win_${charId}`] = { url: `/assets/voices/win_${charId}.mp3?v=24`, fallbackText: text };
+  VOICE_CLIPS[`win_${charId}`] = { url: `/assets/voices/win_${charId}.mp3?v=25`, fallbackText: text };
 }
 for (const group of ['m_mature', 'm_young', 'f_mature', 'f_young']) {
-  for (const [callout, text] of Object.entries(GROUPED_CALLOUT_TEXT)) {
-    VOICE_CLIPS[`${callout}_${group}`] = { url: `/assets/voices/${callout}_${group}.mp3?v=24`, fallbackText: text };
+  VOICE_CLIPS[`beat_${group}`] = { url: `/assets/voices/beat_${group}.mp3?v=25`, fallbackText: '打！' };
+}
+for (const suffix of Object.values(CHAR_CALLOUT_SUFFIX)) {
+  for (const [callout, text] of Object.entries(SIGNATURE_CALLOUT_TEXT)) {
+    VOICE_CLIPS[`${callout}_${suffix}`] = { url: `/assets/voices/${callout}_${suffix}.mp3?v=25`, fallbackText: text };
   }
 }
 
-// Gentle natural rate polish only when characters share a grouped callout clip (Select & Win always play at 1.0x!)
-const CHAR_GROUP_RATE = {
-  hk_construction: 0.96,
+// Gentle natural rate tweak ONLY for shared "打！" clips (all 8 characters' Select, Win, and 10 callouts play at pure 1.0x!)
+const CHAR_BEAT_RATE = {
+  hk_construction: 0.95,
   hk_taxi: 0.99,
-  hk_kungfu: 1.02,
+  hk_kungfu: 1.03,
   hk_delivery: 0.99,
   hk_liondance: 1.03,
-  hk_pauje: 0.97,
+  hk_pauje: 0.96,
   hk_dimsum: 1.03,
   hk_student: 1.0,
 };
@@ -750,20 +765,20 @@ class SoundEngine {
 
   async playVoice(clipKey, charId = null) {
     if (!this.voiceEnabled || this.voiceVolume <= 0) return;
-    const safeChar = charId && CHAR_VOICE_GROUP[charId] ? charId : 'hk_kungfu';
-    const group = CHAR_VOICE_GROUP[safeChar] || 'm_mature';
+    const safeChar = charId && CHAR_CALLOUT_SUFFIX[charId] ? charId : 'hk_kungfu';
 
     let resolvedKey = clipKey;
-    let isDedicatedCharClip = false;
+    let isSharedBeat = false;
 
     if (clipKey === 'select') {
       resolvedKey = `select_${safeChar}`;
-      isDedicatedCharClip = true;
     } else if (clipKey === 'win_round') {
       resolvedKey = `win_${safeChar}`;
-      isDedicatedCharClip = true;
-    } else if (GROUPED_CALLOUT_TEXT[clipKey]) {
-      resolvedKey = `${clipKey}_${group}`;
+    } else if (clipKey === 'beat') {
+      resolvedKey = `beat_${CHAR_BEAT_GROUP[safeChar] || 'm_mature'}`;
+      isSharedBeat = true;
+    } else if (SIGNATURE_CALLOUT_TEXT[clipKey]) {
+      resolvedKey = `${clipKey}_${CHAR_CALLOUT_SUFFIX[safeChar]}`;
     }
 
     const meta = VOICE_CLIPS[resolvedKey];
@@ -774,9 +789,7 @@ class SoundEngine {
       try { await ctx.resume(); } catch {}
     }
 
-    const baseRate = isDedicatedCharClip
-      ? 1.0
-      : (CHAR_GROUP_RATE[safeChar] || 1.0);
+    const baseRate = isSharedBeat ? (CHAR_BEAT_RATE[safeChar] || 1.0) : 1.0;
 
     // Try Web Audio decoded buffer first (lowest latency + BGM ducking)
     if (ctx && ctx.state === 'running' && this.voiceBus) {
