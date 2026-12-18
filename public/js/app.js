@@ -35,9 +35,9 @@ const el = {
   chatSidebar: document.getElementById('chatSidebar'),
   closeMobileChatBtn: document.getElementById('closeMobileChatBtn'),
   toggleTileNamesBtn: document.getElementById('toggleTileNamesBtn'),
-  toggleBgmBtn: document.getElementById('toggleBgmBtn'),
-  openAudioMixerBtn: document.getElementById('openAudioMixerBtn'),
-  audioMixerDialog: document.getElementById('audioMixerDialog'),
+  openSettingsBtn: document.getElementById('openSettingsBtn'),
+  settingsDialog: document.getElementById('settingsDialog'),
+  toggleMasterMuteBtn: document.getElementById('toggleMasterMuteBtn'),
   bgmVolSlider: document.getElementById('bgmVolSlider'),
   bgmVolVal: document.getElementById('bgmVolVal'),
   mixerBgmToggle: document.getElementById('mixerBgmToggle'),
@@ -248,16 +248,14 @@ function attachLightDismissFallback(dialog) {
   });
 }
 attachLightDismissFallback(el.cheatSheetDialog);
-attachLightDismissFallback(el.audioMixerDialog);
+attachLightDismissFallback(el.settingsDialog);
 attachLightDismissFallback(el.joinPrivateDialog);
 
-// Audio auto-unlock on first user gesture + Mixer UI sync
+// Audio auto-unlock on first user gesture + Settings UI sync
 function syncAudioButtons() {
-  if (el.toggleBgmBtn) {
-    el.toggleBgmBtn.setAttribute('aria-pressed', String(sound.bgmEnabled));
-    el.toggleBgmBtn.innerHTML = sound.bgmEnabled
-      ? '<span class="audio-glyph" aria-hidden="true">♫</span> <span class="btn-lbl-long">Lo-Fi：開</span>'
-      : '<span class="audio-glyph" aria-hidden="true">✕♫</span> <span class="btn-lbl-long">Lo-Fi：關</span>';
+  const allMuted = !sound.bgmEnabled && !sound.sfxEnabled && !sound.voiceEnabled;
+  if (el.toggleMasterMuteBtn) {
+    el.toggleMasterMuteBtn.textContent = allMuted ? '🔊 恢復聲音' : '🔇 全部靜音';
   }
   const bgmPct = Math.round(sound.bgmVolume * 100);
   const sfxPct = Math.round(sound.sfxVolume * 100);
@@ -1349,7 +1347,7 @@ document.addEventListener('keydown', (e) => {
   }
 
   // Street Fighter Arcade Arrow-Key Character Selection across the Single-Row 8-Fighter Roster
-  const inLobby = !el.lobbyView.hidden && !el.cheatSheetDialog?.open && !el.audioMixerDialog?.open && !el.joinPrivateDialog?.open;
+  const inLobby = !el.lobbyView.hidden && !el.cheatSheetDialog?.open && !el.settingsDialog?.open && !el.joinPrivateDialog?.open;
   if (!inLobby) return;
   const moveMap = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 };
   if (e.key in moveMap) {
@@ -1375,25 +1373,29 @@ el.downloadChartBtn.addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
-el.toggleTileNamesBtn.addEventListener('click', () => {
+el.toggleTileNamesBtn?.addEventListener('click', () => {
   showTileNames = !showTileNames;
   document.body.classList.toggle('hide-tile-names', !showTileNames);
   el.toggleTileNamesBtn.setAttribute('aria-pressed', String(showTileNames));
-  el.toggleTileNamesBtn.textContent = showTileNames ? '🏷️ 牌名：開' : '🏷️ 牌名：關';
+  el.toggleTileNamesBtn.textContent = showTileNames ? '開' : '關';
 });
 
-el.toggleBgmBtn.addEventListener('click', () => {
-  sound.ensureCtx(true);
-  sound.setBgmEnabled(!sound.bgmEnabled);
-  syncAudioButtons();
-});
-
-el.openAudioMixerBtn?.addEventListener('click', () => {
+el.openSettingsBtn?.addEventListener('click', () => {
   sound.ensureCtx(true);
   syncAudioButtons();
-  if (el.audioMixerDialog && !el.audioMixerDialog.open) {
-    el.audioMixerDialog.showModal();
+  if (el.settingsDialog && !el.settingsDialog.open) {
+    el.settingsDialog.showModal();
   }
+});
+
+el.toggleMasterMuteBtn?.addEventListener('click', () => {
+  sound.ensureCtx(true);
+  const allMuted = !sound.bgmEnabled && !sound.sfxEnabled && !sound.voiceEnabled;
+  const target = allMuted;
+  sound.setBgmEnabled(target);
+  sound.setSfxEnabled(target);
+  sound.setVoiceEnabled(target);
+  syncAudioButtons();
 });
 
 el.mixerBgmToggle?.addEventListener('click', () => {
