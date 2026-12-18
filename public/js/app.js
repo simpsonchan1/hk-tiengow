@@ -37,6 +37,9 @@ const el = {
   toggleTileNamesBtn: document.getElementById('toggleTileNamesBtn'),
   openSettingsBtn: document.getElementById('openSettingsBtn'),
   settingsDialog: document.getElementById('settingsDialog'),
+  settingsTimerBadge: document.getElementById('settingsTimerBadge'),
+  settingsTimerPills: document.getElementById('settingsTimerPills'),
+  settingsTimerHint: document.getElementById('settingsTimerHint'),
   toggleMasterMuteBtn: document.getElementById('toggleMasterMuteBtn'),
   bgmVolSlider: document.getElementById('bgmVolSlider'),
   bgmVolVal: document.getElementById('bgmVolVal'),
@@ -85,6 +88,8 @@ const el = {
   waitingRoomCode: document.getElementById('waitingRoomCode'),
   waitingCopyBtn: document.getElementById('waitingCopyBtn'),
   waitingSeatsGrid: document.getElementById('waitingSeatsGrid'),
+  waitingTimerValue: document.getElementById('waitingTimerValue'),
+  waitingTimerPills: document.getElementById('waitingTimerPills'),
   waitingHint: document.getElementById('waitingHint'),
   startMatchBtn: document.getElementById('startMatchBtn'),
 
@@ -125,6 +130,10 @@ let reconnectTimer = null;
 let roomState = null;
 let selectedTileIds = new Set();
 let showTileNames = true;
+const storedTimerSec = Number(localStorage.getItem('tg_turn_sec'));
+let preferredTurnSec = [0, 15, 25, 45, 60].includes(storedTimerSec) && localStorage.getItem('tg_turn_sec') !== null
+  ? storedTimerSec
+  : 25;
 let mobileChatOpen = false;
 let unreadChatCount = 0;
 let toastTimer = null;
@@ -278,6 +287,39 @@ function syncAudioButtons() {
   if (el.mixerVoiceToggle) {
     el.mixerVoiceToggle.setAttribute('aria-pressed', String(sound.voiceEnabled));
     el.mixerVoiceToggle.textContent = sound.voiceEnabled ? '開' : '關';
+  }
+  syncTimerControls();
+}
+
+function formatTimerLabel(sec) {
+  return sec === 0 ? '不限時' : `${sec} 秒`;
+}
+
+function syncTimerControls() {
+  const activeSec = roomState
+    ? Math.round((roomState.turnDurationMs || 0) / 1000)
+    : preferredTurnSec;
+
+  if (el.settingsTimerBadge) {
+    el.settingsTimerBadge.textContent = formatTimerLabel(roomState && !roomState.isHost ? preferredTurnSec : activeSec);
+  }
+  if (el.settingsTimerPills) {
+    const shownSec = roomState && roomState.isHost ? activeSec : preferredTurnSec;
+    el.settingsTimerPills.querySelectorAll('.timer-opt-btn').forEach((btn) => {
+      const s = Number(btn.dataset.sec);
+      const isAct = s === shownSec;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-pressed', String(isAct));
+    });
+  }
+  if (el.settingsTimerHint) {
+    if (roomState && !roomState.isHost) {
+      el.settingsTimerHint.textContent = `目前牌枱限時：${formatTimerLabel(activeSec)}（由枱主控制）；你嘅設定會喺下次開枱套用`;
+    } else if (roomState && roomState.isHost) {
+      el.settingsTimerHint.textContent = '你係枱主 — 切換限時會即時套用到當前牌枱！';
+    } else {
+      el.settingsTimerHint.textContent = '開新枱時自動套用；若你係房主亦會即時更新當前牌枱';
+    }
   }
 }
 sound.bindAutoUnlock(syncAudioButtons);
@@ -861,6 +903,7 @@ function onRoomState(state) {
   renderMyHand(state);
   renderActionBar(state);
   startTurnTimerLoop();
+  syncTimerControls();
 
   if (!prevState || prevState.code !== state.code) {
     el.chatMessages.innerHTML = '';
@@ -1050,6 +1093,19 @@ function renderOverlays(state, animateRollup = false) {
       })
       .join('');
     el.startMatchBtn.hidden = !state.isHost;
+    const roomSec = Math.round((state.turnDurationMs || 0) / 1000);
+    if (el.waitingTimerValue) {
+      el.waitingTimerValue.textContent = formatTimerLabel(roomSec);
+    }
+    if (el.waitingTimerPills) {
+      el.waitingTimerPills.hidden = !state.isHost;
+      el.waitingTimerPills.querySelectorAll('.timer-opt-btn').forEach((btn) => {
+        const s = Number(btn.dataset.sec);
+        const isAct = s === roomSec;
+        btn.classList.toggle('active', isAct);
+        btn.setAttribute('aria-pressed', String(isAct));
+      });
+    }
     el.waitingHint.textContent = state.isHost
       ? '你可以等最多 4 位真人玩家入枱，或者隨時按下方掣補電腦開打！'
       : '已入座！等待枱主按「開始遊戲」開局，途中可以先喺右邊飲茶吹水！';
@@ -1388,6 +1444,27 @@ el.openSettingsBtn?.addEventListener('click', () => {
   }
 });
 
+function handleTimerSelect(sec) {
+  preferredTurnSec = sec;
+  try { localStorage.setItem('tg_turn_sec', String(sec)); } catch {}
+  if (roomState && roomState.isHost) {
+    sendWs({ type: 'set_turn_timer', seconds: sec });
+  }
+  syncTimerControls();
+}
+
+el.settingsTimerPills?.addEventListener('click', (e) => {
+  const btn = e.target.closest('.timer-opt-btn');
+  if (!btn) return;
+  handleTimerSelect(Number(btn.dataset.sec));
+});
+
+el.waitingTimerPills?.addEventListener('click', (e) => {
+  const btn = e.target.closest('.timer-opt-btn');
+  if (!btn) return;
+  handleTimerSelect(Number(btn.dataset.sec));
+});
+
 el.toggleMasterMuteBtn?.addEventListener('click', () => {
   sound.ensureCtx(true);
   const allMuted = !sound.bgmEnabled && !sound.sfxEnabled && !sound.voiceEnabled;
@@ -1464,7 +1541,14 @@ el.startSoloBtn.addEventListener('click', () => {
   saveProfile();
   sound.ensureCtx(true);
   sound.playTileClack();
-  sendWs({ type: 'create_room', name: myName, avatar: myAvatar, title: `${myName} 冰室練牌枱`, isSolo: true });
+  sendWs({
+    type: 'create_room',
+    name: myName,
+    avatar: myAvatar,
+    title: `${myName} 冰室練牌枱`,
+    isSolo: true,
+    turnTimeoutSec: preferredTurnSec,
+  });
 });
 
 // Button 2: 快速找尋玩家
@@ -1472,7 +1556,12 @@ el.quickMatchBtn.addEventListener('click', () => {
   saveProfile();
   sound.ensureCtx(true);
   sound.playTileClack();
-  sendWs({ type: 'quick_match', name: myName, avatar: myAvatar });
+  sendWs({
+    type: 'quick_match',
+    name: myName,
+    avatar: myAvatar,
+    turnTimeoutSec: preferredTurnSec,
+  });
 });
 
 // Button 3.1: 開私家枱 (Private invite-only room)
@@ -1480,7 +1569,15 @@ el.createRoomBtn.addEventListener('click', () => {
   saveProfile();
   sound.ensureCtx(true);
   sound.playTileClack();
-  sendWs({ type: 'create_room', name: myName, avatar: myAvatar, title: `${myName}嘅私家枱`, isSolo: false, isPrivate: true });
+  sendWs({
+    type: 'create_room',
+    name: myName,
+    avatar: myAvatar,
+    title: `${myName}嘅私家枱`,
+    isSolo: false,
+    isPrivate: true,
+    turnTimeoutSec: preferredTurnSec,
+  });
 });
 
 // Button 3.2: 加入私家枱 (Opens private room code dialog)
