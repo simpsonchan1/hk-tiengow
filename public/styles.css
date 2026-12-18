@@ -2846,6 +2846,14 @@ input[type="text"] {
 .super-cutin-layer.kind-quartet .cutin-backdrop-flash {
   background: radial-gradient(circle at 50% 50%, rgba(239, 68, 68, 0.34), rgba(10, 4, 6, 0.8) 68%);
 }
+.super-cutin-layer.kind-mixed .cutin-backdrop-flash {
+  background: radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.28), rgba(4, 14, 11, 0.72) 68%);
+  animation-duration: 1.12s;
+}
+.super-cutin-layer.kind-pair .cutin-backdrop-flash {
+  background: radial-gradient(circle at 50% 50%, rgba(59, 130, 246, 0.3), rgba(6, 10, 22, 0.74) 68%);
+  animation-duration: 1.12s;
+}
 .cutin-band {
   position: relative;
   width: 112vw;
@@ -2875,6 +2883,34 @@ input[type="text"] {
   box-shadow:
     0 0 60px rgba(239, 68, 68, 0.9),
     inset 0 0 40px rgba(0, 0, 0, 0.65);
+}
+.super-cutin-layer.kind-mixed .cutin-band {
+  background:
+    repeating-linear-gradient(-22deg, rgba(255, 255, 255, 0.05) 0 14px, transparent 14px 28px),
+    linear-gradient(95deg, #041d15 0%, #065f46 34%, #059669 54%, #062119 100%);
+  border-top-color: #6ee7b7;
+  border-bottom-color: #fde047;
+  box-shadow:
+    0 0 50px rgba(16, 185, 129, 0.78),
+    inset 0 0 36px rgba(0, 0, 0, 0.6);
+  animation-duration: 1.12s;
+}
+.super-cutin-layer.kind-pair .cutin-band {
+  background:
+    repeating-linear-gradient(-22deg, rgba(255, 255, 255, 0.05) 0 14px, transparent 14px 28px),
+    linear-gradient(95deg, #09132e 0%, #1d4ed8 34%, #2563eb 54%, #0b1633 100%);
+  border-top-color: #93c5fd;
+  border-bottom-color: #fde047;
+  box-shadow:
+    0 0 52px rgba(59, 130, 246, 0.82),
+    inset 0 0 36px rgba(0, 0, 0, 0.6);
+  animation-duration: 1.12s;
+}
+.super-cutin-layer.kind-mixed .cutin-portrait-wrap,
+.super-cutin-layer.kind-mixed .cutin-text-block,
+.super-cutin-layer.kind-pair .cutin-portrait-wrap,
+.super-cutin-layer.kind-pair .cutin-text-block {
+  animation-duration: 1.12s;
 }
 .cutin-speedlines {
   position: absolute;
