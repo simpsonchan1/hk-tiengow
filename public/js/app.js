@@ -10,6 +10,7 @@ import {
   renderDockedCheatSheetHtml,
   buildDownloadableChartSvg,
 } from './reference-chart.js';
+import { initInteractiveTutorial } from './tutorial.js';
 import { sound } from './sound.js';
 
 // ---------- DOM References ----------
@@ -51,8 +52,13 @@ const el = {
   voiceVolVal: document.getElementById('voiceVolVal'),
   mixerVoiceToggle: document.getElementById('mixerVoiceToggle'),
   testBeatVoiceBtn: document.getElementById('testBeatVoiceBtn'),
-  testVoiceBtn: document.getElementById('testVoiceBtn'),
+  testCutInBtn: document.getElementById('testCutInBtn'),
+  settingsTutorialBtn: document.getElementById('settingsTutorialBtn'),
   testClackBtn: document.getElementById('testClackBtn'),
+  openTutorialBtn: document.getElementById('openTutorialBtn'),
+  tutorialDialog: document.getElementById('tutorialDialog'),
+  tutorialBody: document.getElementById('tutorialBody'),
+  superCutInLayer: document.getElementById('superCutInLayer'),
   leaveRoomBtn: document.getElementById('leaveRoomBtn'),
 
   playerNameInput: document.getElementById('playerNameInput'),
@@ -259,6 +265,89 @@ function attachLightDismissFallback(dialog) {
 attachLightDismissFallback(el.cheatSheetDialog);
 attachLightDismissFallback(el.settingsDialog);
 attachLightDismissFallback(el.joinPrivateDialog);
+attachLightDismissFallback(el.tutorialDialog);
+
+// ---------- Street Fighter Super Move Cut-In (至尊 / 賀四大 半身立繪特寫) ----------
+let superCutInTimer = null;
+function triggerSuperCutIn({ kind = 'supreme', charId = myAvatar, actorName = myName, comboLabel = '', tiles = [] }) {
+  if (!el.superCutInLayer) return;
+  const ch = getCharacter(charId);
+  const isQuartet = kind === 'quartet';
+  const superTag = isQuartet ? 'SUPER MOVE · 賀四大' : 'SUPER MOVE · 賀尊';
+  const headline = isQuartet
+    ? `${comboLabel ? `${comboLabel}！` : '賀四大！'}大殺三方！`
+    : '至尊無敵！';
+  const tilesHtml = tiles.length > 0
+    ? `<div class="cutin-tiles-strip">${tiles.map((t) => renderDominoSvg(t)).join('')}</div>`
+    : '';
+
+  if (superCutInTimer) {
+    clearTimeout(superCutInTimer);
+    superCutInTimer = null;
+  }
+
+  el.superCutInLayer.className = `super-cutin-layer active kind-${isQuartet ? 'quartet' : 'supreme'}`;
+  el.superCutInLayer.innerHTML = `
+    <div class="cutin-backdrop-flash"></div>
+    <div class="cutin-band">
+      <div class="cutin-speedlines"></div>
+      <div class="cutin-portrait-wrap">
+        <img class="cutin-portrait-img" src="${ch.halfImg || ch.img}" alt="${escapeHtml(ch.name)}">
+      </div>
+      <div class="cutin-text-block">
+        <span class="cutin-super-tag">${escapeHtml(superTag)}</span>
+        <h2 class="cutin-headline">${escapeHtml(headline)}</h2>
+        <div class="cutin-actor-row">
+          <span class="cutin-actor-name">${escapeHtml(actorName)} · ${escapeHtml(ch.title)}</span>
+          ${tilesHtml}
+        </div>
+      </div>
+    </div>
+  `;
+
+  if (typeof el.superCutInLayer.showPopover === 'function') {
+    try {
+      if (el.superCutInLayer.matches(':popover-open')) {
+        el.superCutInLayer.hidePopover();
+      }
+      el.superCutInLayer.showPopover();
+    } catch {}
+  }
+
+  superCutInTimer = setTimeout(() => {
+    superCutInTimer = null;
+    if (typeof el.superCutInLayer.hidePopover === 'function') {
+      try {
+        if (el.superCutInLayer.matches(':popover-open')) {
+          el.superCutInLayer.hidePopover();
+        }
+      } catch {}
+    }
+    el.superCutInLayer.classList.remove('active');
+    el.superCutInLayer.innerHTML = '';
+  }, 1520);
+}
+
+// Initialize 5-Stage Interactive Tutorial
+const tutorial = initInteractiveTutorial({
+  dialog: el.tutorialDialog,
+  bodyEl: el.tutorialBody,
+  getMyAvatar: () => myAvatar,
+  onTriggerCutIn: triggerSuperCutIn,
+  onFinishAndPlay: () => {
+    saveProfile();
+    sound.ensureCtx(true);
+    sound.playTileClack();
+    sendWs({
+      type: 'create_room',
+      name: myName,
+      avatar: myAvatar,
+      title: `${myName} 冰室練牌枱`,
+      isSolo: true,
+      turnTimeoutSec: preferredTurnSec,
+    });
+  },
+});
 
 // Audio auto-unlock on first user gesture + Settings UI sync
 function syncAudioButtons() {
@@ -854,6 +943,17 @@ function onRoomState(state) {
       const actorName = actorSeat?.name || '玩家';
       triggerPlayFx(latest, actorName);
 
+      // Street Fighter Half-Body Super Cut-In on 至尊 or 賀四大!
+      if (latest.faceUp && (latest.combo?.isSupreme || latest.combo?.isQuartet)) {
+        triggerSuperCutIn({
+          kind: latest.combo.isQuartet ? 'quartet' : 'supreme',
+          charId: actorSeat?.avatar || myAvatar,
+          actorName,
+          comboLabel: latest.combo.label,
+          tiles: latest.tiles || [],
+        });
+      }
+
       // Punchy Cantonese character voice line on signature plays!
       const voiceKey = getVoiceClipForPlay(latest);
       if (voiceKey) {
@@ -1403,7 +1503,12 @@ document.addEventListener('keydown', (e) => {
   }
 
   // Street Fighter Arcade Arrow-Key Character Selection across the Single-Row 8-Fighter Roster
-  const inLobby = !el.lobbyView.hidden && !el.cheatSheetDialog?.open && !el.settingsDialog?.open && !el.joinPrivateDialog?.open;
+  const inLobby =
+    !el.lobbyView.hidden &&
+    !el.cheatSheetDialog?.open &&
+    !el.settingsDialog?.open &&
+    !el.joinPrivateDialog?.open &&
+    !el.tutorialDialog?.open;
   if (!inLobby) return;
   const moveMap = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 };
   if (e.key in moveMap) {
@@ -1502,9 +1607,24 @@ el.testBeatVoiceBtn?.addEventListener('click', () => {
   sound.ensureCtx(true);
   sound.playVoice('beat', myAvatar);
 });
-el.testVoiceBtn?.addEventListener('click', () => {
+el.testCutInBtn?.addEventListener('click', () => {
   sound.ensureCtx(true);
+  sound.playFanfare();
   sound.playVoice('supreme', myAvatar);
+  triggerSuperCutIn({
+    kind: 'supreme',
+    charId: myAvatar,
+    actorName: myName,
+    comboLabel: '至尊 (大頭六+山雞)',
+    tiles: [],
+  });
+});
+el.settingsTutorialBtn?.addEventListener('click', () => {
+  if (el.settingsDialog?.open) el.settingsDialog.close();
+  tutorial.open();
+});
+el.openTutorialBtn?.addEventListener('click', () => {
+  tutorial.open();
 });
 el.testClackBtn?.addEventListener('click', () => {
   sound.ensureCtx(true);
