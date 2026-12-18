@@ -3,7 +3,7 @@
  */
 import crypto from 'node:crypto';
 import {
-  createShuffledDeck,
+  ALL_TILES,
   sortHand,
   validateMove,
   calculateInstantBonus,
@@ -11,6 +11,28 @@ import {
 } from '../public/shared/tiengow-rules.js';
 import { chooseAiMove } from './ai.js';
 import { HK_CHARACTERS, HK_CHAR_BY_ID } from '../public/shared/characters.js';
+
+/**
+ * Cryptographically unbiased Fisher-Yates shuffle + random-seat round-robin deal.
+ * Guarantees every human and computer seat has an identical, 100% uniform distribution.
+ */
+function dealCryptoUniformHands() {
+  const deck = [...ALL_TILES];
+  // Two independent CSPRNG Fisher-Yates passes using crypto.randomInt (zero modulo bias)
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = crypto.randomInt(0, i + 1);
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+  }
+  const hands = [[], [], [], []];
+  const startSeat = crypto.randomInt(0, 4);
+  for (let idx = 0; idx < deck.length; idx++) {
+    const targetSeat = (startSeat + idx) % 4;
+    hands[targetSeat].push(deck[idx]);
+  }
+  return hands.map((h) => sortHand(h));
+}
 
 const TURN_TIMEOUT_MS = 25000;
 const TRICK_RESOLVE_MS = 1750;
@@ -418,7 +440,7 @@ export class RoomManager {
     }
 
     room.roundNumber = 0;
-    room.bankerSeat = Math.floor(Math.random() * 4);
+    room.bankerSeat = crypto.randomInt(0, 4);
     room.bankerStreak = 0;
     room.scores = [0, 0, 0, 0];
 
@@ -444,9 +466,9 @@ export class RoomManager {
     room.lastBonusEvent = null;
     room.lastRoundSummary = null;
 
-    const deck = createShuffledDeck();
+    const dealtHands = dealCryptoUniformHands();
     for (let s = 0; s < 4; s++) {
-      room.hands[s] = sortHand(deck.slice(s * 8, s * 8 + 8));
+      room.hands[s] = dealtHands[s];
     }
 
     const bankerName = room.seats[room.bankerSeat]?.name || `座位 ${room.bankerSeat + 1}`;
