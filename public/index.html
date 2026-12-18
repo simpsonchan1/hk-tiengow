@@ -405,13 +405,14 @@
           <button id="toggleMasterMuteBtn" type="button" class="btn btn-danger-soft btn-sm">🔇 全部靜音</button>
           <button id="testBeatVoiceBtn" type="button" class="btn btn-primary btn-sm">🗣️ 試聽「打！」</button>
           <button id="testCutInBtn" type="button" class="btn btn-gold-soft btn-sm">⚡ 預覽必殺特寫</button>
+          <button id="openVoGalleryBtn" type="button" class="btn btn-secondary btn-sm">🎙️ 104 段配音試聽</button>
           <button id="settingsTutorialBtn" type="button" class="btn btn-emerald btn-sm">🎓 新手教學</button>
           <button id="testClackBtn" type="button" class="btn btn-ghost btn-sm">🀄 骨牌聲</button>
         </div>
 
         <div class="settings-version-bar">
           <span>天九 SKY-9 ONLINE</span>
-          <span id="appVersionBadge" class="version-pill">v2.5.1</span>
+          <span id="appVersionBadge" class="version-pill">v2.6.0</span>
         </div>
       </div>
     </div>
@@ -450,6 +451,22 @@
         </form>
       </div>
       <div id="tutorialBody" class="tut-body"></div>
+    </div>
+  </dialog>
+
+  <!-- Native Modal Popup Window: 104-VO Character Voice Audition Room -->
+  <dialog id="voGalleryDialog" class="audio-dialog vo-gallery-dialog" closedby="any" aria-labelledby="voGalleryTitle">
+    <div class="audio-dialog-shell">
+      <div class="audio-dialog-header">
+        <div>
+          <h2 id="voGalleryTitle" class="audio-dialog-title">🎙️ 104 段角色粵語配音試聽室</h2>
+          <p class="audio-dialog-sub">8 位香港角色 × 每人 13 句專屬配音 — 逐一試聽同核對聲線</p>
+        </div>
+        <form method="dialog">
+          <button id="closeVoGalleryBtn" type="submit" class="cs-close-x" aria-label="關閉配音試聽室" autofocus>✕</button>
+        </form>
+      </div>
+      <div id="voGalleryBody" class="vo-gallery-body"></div>
     </div>
   </dialog>
 

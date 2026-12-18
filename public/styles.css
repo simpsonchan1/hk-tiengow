@@ -3276,6 +3276,161 @@ input[type="text"] {
   }
 }
 
+/* ==========================================================================
+   104-VO CHARACTER VOICE AUDITION GALLERY (.vo-gallery-dialog)
+   ========================================================================== */
+.vo-gallery-dialog {
+  width: min(740px, 96vw);
+  max-height: 90dvh;
+}
+.vo-gallery-body {
+  padding: 12px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  max-height: calc(90dvh - 76px);
+}
+.vo-char-tabs {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+}
+.vo-char-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 2px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(7, 20, 15, 0.85);
+  color: #cbd5e1;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.12s ease;
+}
+.vo-char-tab:hover {
+  border-color: rgba(253, 224, 71, 0.65);
+}
+.vo-char-tab.active {
+  border-color: var(--gold-bright);
+  background: rgba(234, 185, 73, 0.2);
+  color: #fef08a;
+  transform: translateY(-2px);
+}
+.vo-char-tab img {
+  width: 44px;
+  height: 44px;
+  border-radius: 7px;
+  object-fit: cover;
+}
+.vo-char-tab span {
+  font-size: 0.65rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.vo-char-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  background: rgba(234, 185, 73, 0.12);
+  border: 1px solid rgba(234, 185, 73, 0.38);
+}
+.vo-char-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vo-char-meta strong {
+  color: var(--gold-bright);
+  font-size: 0.96rem;
+}
+.vo-char-meta small {
+  color: #cbd5e1;
+  font-size: 0.76rem;
+}
+.vo-banner-actions {
+  display: flex;
+  gap: 6px;
+}
+.vo-clips-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.vo-clip-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(7, 20, 15, 0.9);
+  color: #f8fafc;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.vo-clip-btn:hover {
+  border-color: var(--gold-bright);
+  background: rgba(234, 185, 73, 0.12);
+}
+.vo-clip-btn.is-playing {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.22);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+}
+.vo-clip-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.vo-clip-lbl {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: var(--gold-bright);
+}
+.vo-clip-txt {
+  font-size: 0.82rem;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vo-clip-file {
+  font-family: ui-monospace, monospace;
+  font-size: 0.62rem;
+  color: var(--text-muted);
+}
+.vo-play-icon {
+  flex-shrink: 0;
+  font-size: 0.95rem;
+}
+
+@media (max-width: 820px) {
+  .vo-char-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .vo-char-tab img {
+    width: 36px;
+    height: 36px;
+  }
+  .vo-clips-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Native <dialog> Reference Chart (Modern Web Guidance compliant) */
 dialog:modal {
   overscroll-behavior: contain;
