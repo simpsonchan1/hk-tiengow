@@ -36,14 +36,8 @@
       <button id="mobileChatToggleBtn" type="button" class="btn btn-emerald mobile-only" aria-expanded="false" aria-controls="chatSidebar" hidden>
         💬 吹水 <span id="mobileUnreadBadge" class="unread-badge" hidden>0</span>
       </button>
-      <button id="toggleTileNamesBtn" type="button" class="btn btn-ghost hide-mobile-xs" aria-pressed="true">
-        🏷️ 牌名：開
-      </button>
-      <button id="toggleBgmBtn" type="button" class="btn btn-ghost" aria-pressed="true" aria-label="切換 Lo-Fi 背景音樂">
-        🎵 <span class="btn-lbl-long">Lo-Fi：開</span>
-      </button>
-      <button id="openAudioMixerBtn" type="button" class="btn btn-ghost" aria-controls="audioMixerDialog" aria-label="開啟音效及配音混音設定">
-        🎚️ <span class="btn-lbl-long">混音</span>
+      <button id="openSettingsBtn" type="button" class="btn btn-ghost" aria-controls="settingsDialog" aria-label="開啟設定">
+        ⚙️ <span class="btn-lbl-long">設定</span>
       </button>
       <button id="leaveRoomBtn" type="button" class="btn btn-danger-soft" hidden>
         <span class="btn-lbl-long">離開牌枱</span><span class="btn-lbl-short">離枱</span>
@@ -323,16 +317,16 @@
     </div>
   </dialog>
 
-  <!-- Native Modal Popup Window: Audio & Cantonese Voice Mixer -->
-  <dialog id="audioMixerDialog" class="audio-dialog" closedby="any" aria-labelledby="audioMixerTitle">
+  <!-- Native Modal Popup Window: Settings (All Sound, Voice & Display Controls) -->
+  <dialog id="settingsDialog" class="audio-dialog" closedby="any" aria-labelledby="settingsDialogTitle">
     <div class="audio-dialog-shell">
       <div class="audio-dialog-header">
         <div>
-          <h2 id="audioMixerTitle" class="audio-dialog-title">🎚️ 聲效與粵語配音混音</h2>
-          <p class="audio-dialog-sub">獨立調校香港 Lo-Fi 音樂、骨牌音效同角色配音音量</p>
+          <h2 id="settingsDialogTitle" class="audio-dialog-title">⚙️ 遊戲設定</h2>
+          <p class="audio-dialog-sub">調校香港 Lo-Fi 音樂、骨牌音效、粵語配音同牌面顯示</p>
         </div>
         <form method="dialog">
-          <button id="closeAudioMixerBtn" type="submit" class="cs-close-x" aria-label="關閉混音設定" autofocus>✕</button>
+          <button id="closeSettingsBtn" type="submit" class="cs-close-x" aria-label="關閉設定" autofocus>✕</button>
         </form>
       </div>
       <div class="audio-mixer-body">
@@ -369,9 +363,17 @@
           </div>
         </div>
 
+        <div class="mixer-row">
+          <div class="mixer-row-top">
+            <span class="mixer-label">🏷️ 顯示牌面名稱（文武牌標籤）</span>
+            <button id="toggleTileNamesBtn" type="button" class="btn btn-chip" aria-pressed="true">開</button>
+          </div>
+        </div>
+
         <div class="mixer-footer">
-          <button id="testBeatVoiceBtn" type="button" class="btn btn-primary btn-sm">🗣️ 試聽角色「打！」</button>
-          <button id="testVoiceBtn" type="button" class="btn btn-gold-soft btn-sm">👑 試聽「至尊無敵！」</button>
+          <button id="toggleMasterMuteBtn" type="button" class="btn btn-danger-soft btn-sm">🔇 全部靜音</button>
+          <button id="testBeatVoiceBtn" type="button" class="btn btn-primary btn-sm">🗣️ 試聽「打！」</button>
+          <button id="testVoiceBtn" type="button" class="btn btn-gold-soft btn-sm">👑 試聽「至尊」</button>
           <button id="testClackBtn" type="button" class="btn btn-ghost btn-sm">🀄 骨牌聲</button>
         </div>
       </div>
