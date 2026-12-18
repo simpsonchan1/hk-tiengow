@@ -1,6 +1,6 @@
 {
   "name": "tien-gow-stream",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "廣東打天九 (Cantonese Tien Gow) — 4-player Stream & Multiplayer Web Game with AI, Chat, Emotes, and Tile Reference Chart",
   "type": "module",
   "main": "server/index.js",
