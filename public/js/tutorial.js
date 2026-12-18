@@ -69,6 +69,8 @@ const STAGES = [
       if (codes.has('tin') && codes.has('m9_45')) {
         return {
           ok: true,
+          cutIn: 'mixed',
+          cutInLabel: '天九',
           voice: 'tin_gow',
           msg: '✅ 靚爆！【天】配【武九】＝【天九】，係四大文武組合最大！進階仲可以出 3 隻（天九九）或 4 隻（四天九賀四大）！',
         };
@@ -337,7 +339,7 @@ export function initInteractiveTutorial({ dialog, bodyEl, getMyAvatar, onTrigger
             kind: res.cutIn,
             charId: getMyAvatar(),
             actorName: '你（新手實戰）',
-            comboLabel: '至尊 (大頭六+山雞)',
+            comboLabel: res.cutInLabel || '至尊 (大頭六+山雞)',
             tiles: picked,
           });
         }

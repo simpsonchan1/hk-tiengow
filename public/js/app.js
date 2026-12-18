@@ -267,16 +267,30 @@ attachLightDismissFallback(el.settingsDialog);
 attachLightDismissFallback(el.joinPrivateDialog);
 attachLightDismissFallback(el.tutorialDialog);
 
-// ---------- Street Fighter Super Move Cut-In (至尊 / 賀四大 半身立繪特寫) ----------
+// ---------- Street Fighter Super Move Cut-In (至尊 / 賀四大 / 天九地八人七和五 / 雙天雙地) ----------
 let superCutInTimer = null;
 function triggerSuperCutIn({ kind = 'supreme', charId = myAvatar, actorName = myName, comboLabel = '', tiles = [] }) {
   if (!el.superCutInLayer) return;
   const ch = getCharacter(charId);
-  const isQuartet = kind === 'quartet';
-  const superTag = isQuartet ? 'SUPER MOVE · 賀四大' : 'SUPER MOVE · 賀尊';
-  const headline = isQuartet
-    ? `${comboLabel ? `${comboLabel}！` : '賀四大！'}大殺三方！`
-    : '至尊無敵！';
+
+  let superTag = 'SUPER MOVE · 賀尊';
+  let headline = '至尊無敵！';
+  let durationMs = 1520;
+
+  if (kind === 'quartet') {
+    superTag = 'SUPER MOVE · 賀四大';
+    headline = `${comboLabel ? `${comboLabel}！` : '賀四大！'}大殺三方！`;
+    durationMs = 1520;
+  } else if (kind === 'mixed') {
+    superTag = 'SPECIAL COMBO · 文武配';
+    headline = `${comboLabel || '天九'}！`;
+    durationMs = 1140;
+  } else if (kind === 'pair') {
+    superTag = 'POWER PAIR · 文子大對';
+    headline = comboLabel === '雙天' ? '雙天壓陣！' : comboLabel === '雙地' ? '雙地出擊！' : `${comboLabel}！`;
+    durationMs = 1140;
+  }
+
   const tilesHtml = tiles.length > 0
     ? `<div class="cutin-tiles-strip">${tiles.map((t) => renderDominoSvg(t)).join('')}</div>`
     : '';
@@ -286,7 +300,7 @@ function triggerSuperCutIn({ kind = 'supreme', charId = myAvatar, actorName = my
     superCutInTimer = null;
   }
 
-  el.superCutInLayer.className = `super-cutin-layer active kind-${isQuartet ? 'quartet' : 'supreme'}`;
+  el.superCutInLayer.className = `super-cutin-layer active kind-${kind}`;
   el.superCutInLayer.innerHTML = `
     <div class="cutin-backdrop-flash"></div>
     <div class="cutin-band">
@@ -325,7 +339,22 @@ function triggerSuperCutIn({ kind = 'supreme', charId = myAvatar, actorName = my
     }
     el.superCutInLayer.classList.remove('active');
     el.superCutInLayer.innerHTML = '';
-  }, 1520);
+  }, durationMs);
+}
+
+function getCutInKindForPlay(play) {
+  if (!play || !play.faceUp || !play.combo) return null;
+  const c = play.combo;
+  const cat = c.category || c.type;
+  if (c.isSupreme) return 'supreme';
+  if (c.isQuartet) return 'quartet';
+  if (cat === 'MIXED_2' || cat === 'MIXED_3_2C1M' || cat === 'MIXED_3_1C2M') {
+    return 'mixed';
+  }
+  if (cat === 'PAIR_CIVIL' && (c.rank === 11 || c.rank === 10)) {
+    return 'pair';
+  }
+  return null;
 }
 
 // Initialize 5-Stage Interactive Tutorial
@@ -943,10 +972,11 @@ function onRoomState(state) {
       const actorName = actorSeat?.name || '玩家';
       triggerPlayFx(latest, actorName);
 
-      // Street Fighter Half-Body Super Cut-In on 至尊 or 賀四大!
-      if (latest.faceUp && (latest.combo?.isSupreme || latest.combo?.isQuartet)) {
+      // Street Fighter Half-Body Cut-In on 至尊, 賀四大, 天九/地八/人七/和五, and 雙天/雙地!
+      const cutInKind = getCutInKindForPlay(latest);
+      if (cutInKind) {
         triggerSuperCutIn({
-          kind: latest.combo.isQuartet ? 'quartet' : 'supreme',
+          kind: cutInKind,
           charId: actorSeat?.avatar || myAvatar,
           actorName,
           comboLabel: latest.combo.label,
