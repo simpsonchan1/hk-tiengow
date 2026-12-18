@@ -2734,6 +2734,27 @@ input[type="text"] {
   gap: 8px;
   padding-top: 4px;
 }
+.settings-version-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  margin-top: 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.version-pill {
+  font-family: ui-monospace, monospace;
+  font-weight: 800;
+  font-size: 0.72rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(234, 185, 73, 0.16);
+  border: 1px solid rgba(234, 185, 73, 0.45);
+  color: var(--gold-bright);
+  letter-spacing: 0.04em;
+}
 
 /* Native <dialog> Reference Chart (Modern Web Guidance compliant) */
 dialog:modal {
