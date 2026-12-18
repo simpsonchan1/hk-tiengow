@@ -73,17 +73,17 @@ const CHAR_WIN_TEXT = {
 //   Select (8) + Win (8) + Beat "打！" (8) + All 10 signature callouts (80) = 104 clips!
 const VOICE_CLIPS = {};
 for (const [charId, text] of Object.entries(CHAR_SELECT_TEXT)) {
-  VOICE_CLIPS[`select_${charId}`] = { url: `/assets/voices/select_${charId}.mp3?v=253`, fallbackText: text };
+  VOICE_CLIPS[`select_${charId}`] = { url: `/assets/voices/select_${charId}.mp3?v=254`, fallbackText: text };
 }
 for (const [charId, text] of Object.entries(CHAR_WIN_TEXT)) {
-  VOICE_CLIPS[`win_${charId}`] = { url: `/assets/voices/win_${charId}.mp3?v=253`, fallbackText: text };
+  VOICE_CLIPS[`win_${charId}`] = { url: `/assets/voices/win_${charId}.mp3?v=254`, fallbackText: text };
 }
 for (const charId of Object.keys(CHAR_CALLOUT_SUFFIX)) {
-  VOICE_CLIPS[`beat_${charId}`] = { url: `/assets/voices/beat_${charId}.mp3?v=253`, fallbackText: '打！' };
+  VOICE_CLIPS[`beat_${charId}`] = { url: `/assets/voices/beat_${charId}.mp3?v=254`, fallbackText: '打！' };
 }
 for (const suffix of Object.values(CHAR_CALLOUT_SUFFIX)) {
   for (const [callout, text] of Object.entries(SIGNATURE_CALLOUT_TEXT)) {
-    VOICE_CLIPS[`${callout}_${suffix}`] = { url: `/assets/voices/${callout}_${suffix}.mp3?v=253`, fallbackText: text };
+    VOICE_CLIPS[`${callout}_${suffix}`] = { url: `/assets/voices/${callout}_${suffix}.mp3?v=254`, fallbackText: text };
   }
 }
 
