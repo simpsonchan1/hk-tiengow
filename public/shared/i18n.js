@@ -394,6 +394,11 @@ const DICT = {
 
     // Lobby
     sfMainTitle: '揀選你的香港雀神',
+    skinsLong: '外觀皮膚',
+    skinsShort: '皮膚',
+    settingsSkinsBtn: '🎨 牌枱 / 骨牌皮膚',
+    skinsDialogTitle: '🎨 牌枱 & 骨牌外觀收藏庫',
+    skinsDialogSub: '打牌累積成就解鎖香港特色牌枱同骨牌皮膚，即時套用！',
     tutorialLong: '3 分鐘新手教學',
     tutorialShort: '教學',
     playerNameLabel: '1P 玩家稱呼',
@@ -501,6 +506,11 @@ const DICT = {
 
     // Lobby
     sfMainTitle: 'Choose Your Hong Kong Champion',
+    skinsLong: 'Table & Tile Skins',
+    skinsShort: 'Skins',
+    settingsSkinsBtn: '🎨 Table & Tile Skins',
+    skinsDialogTitle: '🎨 Table & Tile Skins Collection',
+    skinsDialogSub: 'Unlock Hong Kong table themes & collectible tile skins as you play!',
     tutorialLong: '3-Min Interactive Tutorial',
     tutorialShort: 'Tutorial',
     playerNameLabel: '1P Name',
