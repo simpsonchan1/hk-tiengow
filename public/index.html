@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#06130f">
   <title>天九 SKY-9 ONLINE · 香港懷舊雀館實況版</title>
-  <link rel="stylesheet" href="/styles.css?v=257">
+  <link rel="stylesheet" href="/styles.css?v=260">
 </head>
 <body>
   <div id="srAnnouncer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
@@ -348,6 +348,17 @@
       <div class="audio-mixer-body">
         <div class="mixer-row">
           <div class="mixer-row-top">
+            <span id="settingsLangLabel" class="mixer-label">🌐 介面語言 / Language</span>
+          </div>
+          <div id="settingsLangPills" class="lang-pill-group" role="group" aria-label="Language / 介面語言">
+            <button type="button" class="lang-opt-btn active" data-lang="zh" aria-pressed="true">🇭🇰 繁體中文</button>
+            <button type="button" class="lang-opt-btn" data-lang="en" aria-pressed="false">🇬🇧 English (Cantonese VO)</button>
+          </div>
+          <p id="settingsLangHint" class="settings-mini-hint">切換英文介面時，保留 104 句純正香港廣東話配音，並於底部顯示英文字幕</p>
+        </div>
+
+        <div class="mixer-row">
+          <div class="mixer-row-top">
             <label for="bgmVolSlider" class="mixer-label">🎵 香港 Lo-Fi 背景音樂</label>
             <button id="mixerBgmToggle" type="button" class="btn btn-chip" aria-pressed="true">開</button>
           </div>
@@ -411,7 +422,7 @@
 
         <div class="settings-version-bar">
           <span>天九 SKY-9 ONLINE</span>
-          <span id="appVersionBadge" class="version-pill">v2.5.7</span>
+          <span id="appVersionBadge" class="version-pill">v2.6.0</span>
         </div>
       </div>
     </div>
@@ -456,6 +467,9 @@
   <!-- Top-Layer Street Fighter Super Cut-In Banner (至尊 / 賀四大) -->
   <div id="superCutInLayer" class="super-cutin-layer" popover="manual" aria-hidden="true"></div>
 
-  <script type="module" src="/js/app.js"></script>
+  <!-- Top-Layer Cinema English Subtitle Bar (shown in English mode while Cantonese VO plays) -->
+  <div id="voiceSubtitleBar" class="voice-subtitle-bar" popover="manual" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="/js/app.js?v=260"></script>
 </body>
 </html>
