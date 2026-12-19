@@ -144,8 +144,8 @@ export function initSkinsWardrobe({ dialog, bodyEl, onSkinsChanged }) {
       <div class="skins-demo-bar">
         <span class="skins-demo-hint">${
           en
-            ? 'Want to try every Nano Banana table & tile skin right away during Web Beta?'
-            : '想喺網頁試玩版即刻搶先體驗全部 Nano Banana 牌枱同骨牌皮膚？'
+            ? 'Want to preview every table theme & tile skin right away during Web Beta?'
+            : '想喺網頁試玩版即刻搶先體驗全部牌枱同骨牌皮膚？'
         }</span>
         <button type="button" id="toggleDemoUnlockBtn" class="btn ${demoAll ? 'btn-danger-soft' : 'btn-gold-soft'} btn-sm">
           ${

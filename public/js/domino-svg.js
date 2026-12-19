@@ -2,9 +2,9 @@
  * Authentic Cantonese Tien Gow Chinese Domino SVG Renderer — Multi-Skin Edition
  * Supports 4 collectible Tile Skins:
  *   - classic_ebony  (經典黑檀象牙 / Classic Obsidian Bone)
- *   - imperial_jade  (翡翠玉骨牌 / Imperial Burmese Jade + Nano Banana jade back)
- *   - gold_dragon    (黑金龍紋御牌 / 24K Gold Dragon + Nano Banana dragon back)
- *   - neon_hk        (賽博港風霓虹牌 / HK Cyberpunk Neon + Nano Banana cyber back)
+ *   - imperial_jade  (翡翠玉骨牌 / Imperial Burmese Jade)
+ *   - gold_dragon    (黑金龍紋御牌 / 24K Gold Dragon)
+ *   - neon_hk        (賽博港風霓虹牌 / HK Cyberpunk Neon)
  */
 
 const RED = '#ff3b3b';
@@ -213,7 +213,7 @@ export function renderDominoSvg(tile, { className = 'domino-svg', skinId = null 
 }
 
 /**
- * Render a face-down Chinese Domino tile back SVG (uses Nano Banana bespoke art for collectible skins!).
+ * Render a face-down Chinese Domino tile back SVG (uses bespoke artwork for collectible skins).
  */
 export function renderDominoBackSvg({ className = 'domino-svg', skinId = null } = {}) {
   const sid = skinId && SKIN_THEMES[skinId] ? skinId : (SKIN_THEMES[activeTileSkin] ? activeTileSkin : 'classic_ebony');

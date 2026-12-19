@@ -32,6 +32,8 @@ import {
 } from './reference-chart.js';
 import { initInteractiveTutorial } from './tutorial.js';
 import { initSkinsWardrobe, applyEquippedCosmeticsToDom } from './skins-ui.js';
+import { initArcadeUi } from './arcade-ui.js';
+import { getArcadeStage, recordArcadeWin, getTierLabel } from '../shared/arcade-stages.js';
 import { recordCareerProgress } from '../shared/cosmetics.js';
 import { sound } from './sound.js';
 
@@ -84,6 +86,12 @@ const el = {
   openSkinsBtn: document.getElementById('openSkinsBtn'),
   skinsDialog: document.getElementById('skinsDialog'),
   skinsBody: document.getElementById('skinsBody'),
+  openArcadeBtn: document.getElementById('openArcadeBtn'),
+  arcadeDialog: document.getElementById('arcadeDialog'),
+  arcadeBody: document.getElementById('arcadeBody'),
+  arcadeResultBanner: document.getElementById('arcadeResultBanner'),
+  arcadeNextStageBtn: document.getElementById('arcadeNextStageBtn'),
+  arcadeMapBtn: document.getElementById('arcadeMapBtn'),
   openTutorialBtn: document.getElementById('openTutorialBtn'),
   tutorialDialog: document.getElementById('tutorialDialog'),
   tutorialBody: document.getElementById('tutorialBody'),
@@ -356,6 +364,7 @@ attachLightDismissFallback(el.settingsDialog);
 attachLightDismissFallback(el.joinPrivateDialog);
 attachLightDismissFallback(el.tutorialDialog);
 attachLightDismissFallback(el.skinsDialog);
+attachLightDismissFallback(el.arcadeDialog);
 
 // Apply persisted Table & Tile Skins immediately on boot
 applyEquippedCosmeticsToDom();
@@ -466,6 +475,30 @@ function getCutInKindForPlay(play) {
   }
   return null;
 }
+
+// Initialize 單人街機過關模式《香港雀聖爭霸》
+let pendingArcadeNextStage = null;
+const arcadeUi = initArcadeUi({
+  dialog: el.arcadeDialog,
+  bodyEl: el.arcadeBody,
+  getMyAvatar: () => myAvatar,
+  getMyName: () => myName,
+  onStartStage: (stageNum) => {
+    const st = getArcadeStage(stageNum);
+    saveProfile();
+    sound.ensureCtx(true);
+    sound.playTileClack();
+    sendWs({
+      type: 'create_room',
+      name: myName,
+      avatar: myAvatar,
+      title: isEn() ? `Stage ${st.stage}: ${st.districtEn}` : `第 ${st.stage} 關 · ${st.districtZh}`,
+      isSolo: true,
+      arcadeStage: st.stage,
+      turnTimeoutSec: preferredTurnSec,
+    });
+  },
+});
 
 // Initialize Collectible Table & Tile Skins Wardrobe
 const skinsWardrobe = initSkinsWardrobe({
@@ -1511,6 +1544,61 @@ function renderOverlays(state, animateRollup = false) {
     el.nextRoundBtn.textContent = en ? `🎲 Start Round ${sum.roundNumber + 1}` : `🎲 開始第 ${sum.roundNumber + 1} 局`;
     el.nextRoundBtn.hidden = !state.isHost;
     el.waitHostNextText.hidden = state.isHost;
+
+    // Arcade Story Mode Victory / Defeat Progression Banner
+    if (state.arcadeStage && el.arcadeResultBanner) {
+      const st = getArcadeStage(state.arcadeStage);
+      const won = sum.winnerSeat === state.mySeat;
+      const myDelta = sum.breakdown.find((r) => r.seat === state.mySeat)?.delta ?? 0;
+      const bossChar = localizeCharacter(getCharacter(st.bossId));
+      const someoneSkunked = sum.breakdown.some((r) => r.seat !== state.mySeat && r.tricks === 0);
+      const specialWin = sum.closeMult >= 2;
+      let stars = 0;
+      if (won) {
+        stars = 1;
+        if (myDelta >= 6) stars = 2;
+        if (specialWin || someoneSkunked || myDelta >= 10) stars = 3;
+        recordArcadeWin(st.stage, stars);
+      }
+      const starsStr = '★'.repeat(stars) + '☆'.repeat(Math.max(0, 3 - stars));
+      const line = won
+        ? (en ? st.winEn : st.winZh)
+        : (en ? st.loseEn : st.loseZh);
+
+      el.arcadeResultBanner.hidden = false;
+      el.arcadeResultBanner.className = `arcade-result-banner ${won ? 'is-win' : 'is-lose'}`;
+      el.arcadeResultBanner.innerHTML = `
+        <div class="arc-res-head">
+          <span>${won
+            ? (en ? `🏆 STAGE ${st.stage} CLEARED! ${starsStr}` : `🏆 第 ${st.stage} 關過關成功！ ${starsStr}`)
+            : (en ? `⚔️ STAGE ${st.stage} — DEFEATED` : `⚔️ 第 ${st.stage} 關挑戰未成功`)}</span>
+        </div>
+        <div class="arc-res-quote">
+          <img class="arc-dlg-avatar sm" src="${bossChar.img}" alt="${escapeHtml(bossChar.name)}">
+          <span><b>${escapeHtml(bossChar.name)}:</b> ${escapeHtml(line)}</span>
+        </div>
+      `;
+
+      if (won && st.stage < 8) {
+        pendingArcadeNextStage = st.stage + 1;
+        el.arcadeNextStageBtn.hidden = false;
+        el.arcadeNextStageBtn.textContent = en ? `🥋 Challenge Stage ${st.stage + 1} →` : `🥋 挑戰第 ${st.stage + 1} 關 →`;
+      } else {
+        pendingArcadeNextStage = null;
+        el.arcadeNextStageBtn.hidden = true;
+      }
+      el.arcadeMapBtn.hidden = false;
+      el.arcadeMapBtn.textContent = en ? '🗺️ Arcade Map' : '🗺️ 返回關卡地圖';
+      if (!won) {
+        el.nextRoundBtn.textContent = en ? `🔄 Rematch Stage ${st.stage}` : `🔄 再戰第 ${st.stage} 關`;
+      } else if (st.stage === 8) {
+        el.nextRoundBtn.textContent = en ? '🏆 Play Final Again' : '🏆 再戰決賽場';
+      }
+    } else if (el.arcadeResultBanner) {
+      el.arcadeResultBanner.hidden = true;
+      if (el.arcadeNextStageBtn) el.arcadeNextStageBtn.hidden = true;
+      if (el.arcadeMapBtn) el.arcadeMapBtn.hidden = true;
+    }
     return;
   }
 
@@ -1852,6 +1940,8 @@ function applyLanguageToStaticDom() {
 
   // Lobby Street Fighter Header & Buttons
   setText('.sf-main-title', t('sfMainTitle'));
+  setText('#openArcadeBtn .btn-lbl-long', t('arcadeLong'));
+  setText('#openArcadeBtn .btn-lbl-short', t('arcadeShort'));
   setText('#openSkinsBtn .btn-lbl-long', t('skinsLong'));
   setText('#openSkinsBtn .btn-lbl-short', t('skinsShort'));
   setText('#openTutorialBtn .btn-lbl-long', t('tutorialLong'));
@@ -1956,6 +2046,8 @@ function applyLanguageToStaticDom() {
   setText('#tutorialDialog .audio-dialog-sub', t('tutSub'));
   setText('#skinsDialogTitle', t('skinsDialogTitle'));
   setText('#skinsDialog .audio-dialog-sub', t('skinsDialogSub'));
+  setText('#arcadeDialogTitle', t('arcadeDialogTitle'));
+  setText('#arcadeDialog .audio-dialog-sub', t('arcadeDialogSub'));
 
   // Re-render dynamic views live
   renderCharacterPicker();
@@ -1963,6 +2055,7 @@ function applyLanguageToStaticDom() {
   syncAudioButtons();
   tutorial.refresh?.();
   skinsWardrobe.refresh?.();
+  arcadeUi.refresh?.();
   if (roomState) {
     if (roomState.phase === 'waiting') {
       el.hudRoundInfo.textContent = en ? `${roomState.title} · Waiting` : `${roomState.title} · 等待開局`;
@@ -2078,6 +2171,17 @@ el.testCutInBtn?.addEventListener('click', () => {
 el.settingsSkinsBtn?.addEventListener('click', () => {
   if (el.settingsDialog?.open) el.settingsDialog.close();
   skinsWardrobe.open('table');
+});
+el.openArcadeBtn?.addEventListener('click', () => {
+  arcadeUi.open(null);
+});
+el.arcadeNextStageBtn?.addEventListener('click', () => {
+  if (pendingArcadeNextStage) {
+    arcadeUi.openStageVs(pendingArcadeNextStage);
+  }
+});
+el.arcadeMapBtn?.addEventListener('click', () => {
+  arcadeUi.open(null);
 });
 el.openSkinsBtn?.addEventListener('click', () => {
   skinsWardrobe.open('table');
