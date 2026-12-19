@@ -5,6 +5,26 @@ import {
   getBeatingCombos,
 } from '../shared/tiengow-rules.js';
 import { HK_CHARACTERS, getCharacter } from '../shared/characters.js';
+import {
+  getLang,
+  setLang,
+  isEn,
+  t,
+  onLangChange,
+  localizeCharacter,
+  localizePlayerName,
+  localizeTileName,
+  localizeTileFullName,
+  localizeComboLabel,
+  localizeValidationError,
+  localizeSettlementRole,
+  localizeCloseReason,
+  localizeBonusTitle,
+  localizeSystemChat,
+  getVoiceEnglishSubtitle,
+  EMOTE_ITEMS,
+  PHRASE_ITEMS,
+} from '../shared/i18n.js';
 import { renderDominoSvg, renderDominoBackSvg } from './domino-svg.js';
 import {
   renderDockedCheatSheetHtml,
@@ -38,6 +58,9 @@ const el = {
   toggleTileNamesBtn: document.getElementById('toggleTileNamesBtn'),
   openSettingsBtn: document.getElementById('openSettingsBtn'),
   settingsDialog: document.getElementById('settingsDialog'),
+  settingsLangLabel: document.getElementById('settingsLangLabel'),
+  settingsLangPills: document.getElementById('settingsLangPills'),
+  settingsLangHint: document.getElementById('settingsLangHint'),
   settingsTimerBadge: document.getElementById('settingsTimerBadge'),
   settingsTimerPills: document.getElementById('settingsTimerPills'),
   settingsTimerHint: document.getElementById('settingsTimerHint'),
@@ -59,6 +82,7 @@ const el = {
   tutorialDialog: document.getElementById('tutorialDialog'),
   tutorialBody: document.getElementById('tutorialBody'),
   superCutInLayer: document.getElementById('superCutInLayer'),
+  voiceSubtitleBar: document.getElementById('voiceSubtitleBar'),
   leaveRoomBtn: document.getElementById('leaveRoomBtn'),
 
   playerNameInput: document.getElementById('playerNameInput'),
@@ -155,7 +179,64 @@ let timerRafId = null;
 let lastTimerTickSec = null;
 let scoreRollupRafId = null;
 let hintCycleIdx = 0;
+let lastLobbyRooms = [];
+let voiceSubTimer = null;
 const activeBubbles = new Map(); // seat -> { text, timer }
+
+// ---------- Cinema English Subtitle Bar (for all 104 Cantonese VO clips in English mode) ----------
+function hideVoiceSubtitle() {
+  if (voiceSubTimer) {
+    clearTimeout(voiceSubTimer);
+    voiceSubTimer = null;
+  }
+  if (!el.voiceSubtitleBar) return;
+  el.voiceSubtitleBar.classList.remove('active');
+  if (typeof el.voiceSubtitleBar.hidePopover === 'function') {
+    try {
+      if (el.voiceSubtitleBar.matches(':popover-open')) el.voiceSubtitleBar.hidePopover();
+    } catch {}
+  }
+}
+
+function showVoiceSubtitle({ clipKey, charId, durationSec = 1.5 }) {
+  if (!isEn() || !el.voiceSubtitleBar) return;
+  const sub = getVoiceEnglishSubtitle(clipKey, charId);
+  if (!sub.text) return;
+  const ch = getCharacter(sub.charId);
+
+  if (voiceSubTimer) {
+    clearTimeout(voiceSubTimer);
+    voiceSubTimer = null;
+  }
+
+  el.voiceSubtitleBar.innerHTML = `
+    <div class="vsub-pill">
+      <img class="vsub-avatar" src="${ch.img}" alt="${escapeHtml(sub.speaker)}">
+      <div class="vsub-body">
+        <div class="vsub-meta">
+          <span class="vsub-speaker">${escapeHtml(sub.speaker)}</span>
+          <span class="vsub-vo-tag">Cantonese VO</span>
+        </div>
+        <div class="vsub-text">"${escapeHtml(sub.text)}"</div>
+      </div>
+    </div>
+  `;
+
+  if (typeof el.voiceSubtitleBar.showPopover === 'function') {
+    try {
+      if (!el.voiceSubtitleBar.matches(':popover-open')) el.voiceSubtitleBar.showPopover();
+    } catch {}
+  }
+  requestAnimationFrame(() => el.voiceSubtitleBar?.classList.add('active'));
+
+  const holdMs = Math.max(2400, Math.round((durationSec || 1.4) * 1000) + 1100);
+  voiceSubTimer = setTimeout(() => {
+    voiceSubTimer = null;
+    hideVoiceSubtitle();
+  }, holdMs);
+}
+
+sound.onVoicePlay = (info) => showVoiceSubtitle(info);
 
 el.playerNameInput.value = myName;
 
@@ -182,7 +263,8 @@ function renderStatPips(val = 4) {
 }
 
 function renderCharacterPicker() {
-  el.avatarPicker.innerHTML = HK_CHARACTERS.map((ch, idx) => {
+  el.avatarPicker.innerHTML = HK_CHARACTERS.map((rawCh, idx) => {
+    const ch = localizeCharacter(rawCh);
     const active = ch.id === myAvatar;
     return `
       <button
@@ -199,32 +281,33 @@ function renderCharacterPicker() {
     `;
   }).join('');
 
-  const sel = getCharacter(myAvatar);
+  const sel = localizeCharacter(getCharacter(myAvatar));
   const stats = sel.stats || { power: 4, speed: 4, luck: 4 };
   if (el.sfSpotlightCard && sel.accent) {
     el.sfSpotlightCard.style.setProperty('--fighter-accent', sel.accent);
   }
 
+  const quoteWrap = isEn() ? `"${escapeHtml(sel.tagline)}"` : `「${escapeHtml(sel.tagline)}」`;
   el.selectedCharPreview.innerHTML = `
     <div class="sf-portrait-stage">
       <span class="sf-p1-ribbon" aria-hidden="true">1P READY</span>
-      <img class="sf-big-portrait" src="${sel.halfImg || sel.img}" alt="${escapeHtml(sel.name)} 半身立繪">
+      <img class="sf-big-portrait" src="${sel.halfImg || sel.img}" alt="${escapeHtml(sel.name)}">
     </div>
     <div class="sf-fighter-info">
       <span class="sf-fighter-title-pill">${escapeHtml(sel.title)}</span>
       <h2 class="sf-fighter-name">${escapeHtml(sel.name)}</h2>
-      <p class="sf-fighter-quote">「${escapeHtml(sel.tagline)}」</p>
-      <div class="sf-stat-bars" aria-label="角色特色數值">
+      <p class="sf-fighter-quote">${quoteWrap}</p>
+      <div class="sf-stat-bars" aria-label="${isEn() ? 'Fighter stats' : '角色特色數值'}">
         <div class="sf-stat-row">
-          <span class="sf-stat-lbl">牌力</span>
+          <span class="sf-stat-lbl">${t('statPower')}</span>
           <div class="sf-stat-pips">${renderStatPips(stats.power)}</div>
         </div>
         <div class="sf-stat-row">
-          <span class="sf-stat-lbl">手速</span>
+          <span class="sf-stat-lbl">${t('statSpeed')}</span>
           <div class="sf-stat-pips">${renderStatPips(stats.speed)}</div>
         </div>
         <div class="sf-stat-row">
-          <span class="sf-stat-lbl">運氣</span>
+          <span class="sf-stat-lbl">${t('statLuck')}</span>
           <div class="sf-stat-pips">${renderStatPips(stats.luck)}</div>
         </div>
       </div>
@@ -271,24 +354,33 @@ attachLightDismissFallback(el.tutorialDialog);
 let superCutInTimer = null;
 function triggerSuperCutIn({ kind = 'supreme', charId = myAvatar, actorName = myName, comboLabel = '', tiles = [] }) {
   if (!el.superCutInLayer) return;
-  const ch = getCharacter(charId);
+  const ch = localizeCharacter(getCharacter(charId));
+  const en = isEn();
+  const locCombo = localizeComboLabel(comboLabel);
+  const locActor = localizePlayerName(actorName);
 
-  let superTag = 'SUPER MOVE · 賀尊';
-  let headline = '至尊無敵！';
+  let superTag = en ? 'SUPER MOVE · SUPREME PAIR' : 'SUPER MOVE · 賀尊';
+  let headline = en ? 'SUPREME PAIR!' : '至尊無敵！';
   let durationMs = 1520;
 
   if (kind === 'quartet') {
-    superTag = 'SUPER MOVE · 賀四大';
-    headline = `${comboLabel ? `${comboLabel}！` : '賀四大！'}大殺三方！`;
+    superTag = en ? 'SUPER MOVE · GRAND QUARTET' : 'SUPER MOVE · 賀四大';
+    headline = en
+      ? `${locCombo ? `${locCombo.toUpperCase()}!` : 'GRAND QUARTET!'}`
+      : `${comboLabel ? `${comboLabel}！` : '賀四大！'}大殺三方！`;
     durationMs = 1520;
   } else if (kind === 'mixed') {
-    superTag = 'SPECIAL COMBO · 文武配';
-    headline = `${comboLabel || '天九'}！`;
+    superTag = en ? 'SPECIAL COMBO · MIXED PAIR' : 'SPECIAL COMBO · 文武配';
+    headline = en ? `${(locCombo || 'HEAVEN 9').toUpperCase()}!` : `${comboLabel || '天九'}！`;
     durationMs = 1140;
   } else if (kind === 'pair') {
     const isMilPair = comboLabel.includes('武九') || comboLabel.includes('武八') || comboLabel.includes('雙9') || comboLabel.includes('雙8');
-    superTag = isMilPair ? 'POWER PAIR · 武子大對' : 'POWER PAIR · 文子大對';
-    if (comboLabel === '雙天') headline = '雙天壓陣！';
+    superTag = en
+      ? (isMilPair ? 'POWER PAIR · MILITARY' : 'POWER PAIR · CIVIL')
+      : (isMilPair ? 'POWER PAIR · 武子大對' : 'POWER PAIR · 文子大對');
+    if (en) {
+      headline = `${locCombo.toUpperCase()}!`;
+    } else if (comboLabel === '雙天') headline = '雙天壓陣！';
     else if (comboLabel === '雙地') headline = '雙地出擊！';
     else if (comboLabel.includes('武九') || comboLabel.includes('雙9')) headline = '雙九出擊！';
     else if (comboLabel.includes('武八') || comboLabel.includes('雙8')) headline = '雙八壓陣！';
@@ -317,7 +409,7 @@ function triggerSuperCutIn({ kind = 'supreme', charId = myAvatar, actorName = my
         <span class="cutin-super-tag">${escapeHtml(superTag)}</span>
         <h2 class="cutin-headline">${escapeHtml(headline)}</h2>
         <div class="cutin-actor-row">
-          <span class="cutin-actor-name">${escapeHtml(actorName)} · ${escapeHtml(ch.title)}</span>
+          <span class="cutin-actor-name">${escapeHtml(locActor)} · ${escapeHtml(ch.title)}</span>
           ${tilesHtml}
         </div>
       </div>
@@ -390,7 +482,7 @@ const tutorial = initInteractiveTutorial({
 function syncAudioButtons() {
   const allMuted = !sound.bgmEnabled && !sound.sfxEnabled && !sound.voiceEnabled;
   if (el.toggleMasterMuteBtn) {
-    el.toggleMasterMuteBtn.textContent = allMuted ? '🔊 恢復聲音' : '🔇 全部靜音';
+    el.toggleMasterMuteBtn.textContent = allMuted ? t('unmuteAll') : t('muteAll');
   }
   const bgmPct = Math.round(sound.bgmVolume * 100);
   const sfxPct = Math.round(sound.sfxVolume * 100);
@@ -400,25 +492,28 @@ function syncAudioButtons() {
   if (el.bgmVolVal) el.bgmVolVal.textContent = `${bgmPct}%`;
   if (el.mixerBgmToggle) {
     el.mixerBgmToggle.setAttribute('aria-pressed', String(sound.bgmEnabled));
-    el.mixerBgmToggle.textContent = sound.bgmEnabled ? '開' : '關';
+    el.mixerBgmToggle.textContent = sound.bgmEnabled ? t('onLabel') : t('offLabel');
   }
   if (el.sfxVolSlider) el.sfxVolSlider.value = String(sfxPct);
   if (el.sfxVolVal) el.sfxVolVal.textContent = `${sfxPct}%`;
   if (el.mixerSfxToggle) {
     el.mixerSfxToggle.setAttribute('aria-pressed', String(sound.sfxEnabled));
-    el.mixerSfxToggle.textContent = sound.sfxEnabled ? '開' : '關';
+    el.mixerSfxToggle.textContent = sound.sfxEnabled ? t('onLabel') : t('offLabel');
   }
   if (el.voiceVolSlider) el.voiceVolSlider.value = String(voicePct);
   if (el.voiceVolVal) el.voiceVolVal.textContent = `${voicePct}%`;
   if (el.mixerVoiceToggle) {
     el.mixerVoiceToggle.setAttribute('aria-pressed', String(sound.voiceEnabled));
-    el.mixerVoiceToggle.textContent = sound.voiceEnabled ? '開' : '關';
+    el.mixerVoiceToggle.textContent = sound.voiceEnabled ? t('onLabel') : t('offLabel');
+  }
+  if (el.toggleTileNamesBtn) {
+    el.toggleTileNamesBtn.textContent = showTileNames ? t('onLabel') : t('offLabel');
   }
   syncTimerControls();
 }
 
 function formatTimerLabel(sec) {
-  return sec === 0 ? '不限時' : `${sec} 秒`;
+  return sec === 0 ? t('timerOff') : t('timerSecUnit', { n: sec });
 }
 
 function syncTimerControls() {
@@ -433,13 +528,28 @@ function syncTimerControls() {
     const shownSec = roomState && roomState.isHost ? activeSec : preferredTurnSec;
     el.settingsTimerPills.querySelectorAll('.timer-opt-btn').forEach((btn) => {
       const s = Number(btn.dataset.sec);
+      btn.textContent = s === 0 ? t('timerOff') : t('timerBtnSec', { n: s });
       const isAct = s === shownSec;
       btn.classList.toggle('active', isAct);
       btn.setAttribute('aria-pressed', String(isAct));
     });
   }
+  if (el.waitingTimerPills) {
+    el.waitingTimerPills.querySelectorAll('.timer-opt-btn').forEach((btn) => {
+      const s = Number(btn.dataset.sec);
+      btn.textContent = s === 0 ? t('timerOff') : t('timerBtnSec', { n: s });
+    });
+  }
   if (el.settingsTimerHint) {
-    if (roomState && !roomState.isHost) {
+    if (isEn()) {
+      if (roomState && !roomState.isHost) {
+        el.settingsTimerHint.textContent = `Current table timer: ${formatTimerLabel(activeSec)} (host controlled). Your preference applies to new tables.`;
+      } else if (roomState && roomState.isHost) {
+        el.settingsTimerHint.textContent = 'You are the host — changing this updates the live table immediately!';
+      } else {
+        el.settingsTimerHint.textContent = 'Applied automatically when creating tables, or live if you are host.';
+      }
+    } else if (roomState && !roomState.isHost) {
       el.settingsTimerHint.textContent = `目前牌枱限時：${formatTimerLabel(activeSec)}（由枱主控制）；你嘅設定會喺下次開枱套用`;
     } else if (roomState && roomState.isHost) {
       el.settingsTimerHint.textContent = '你係枱主 — 切換限時會即時套用到當前牌枱！';
@@ -690,17 +800,18 @@ function showGameView() {
 }
 
 function renderLobby(rooms) {
+  lastLobbyRooms = rooms;
   const openRooms = rooms.filter((r) => r.phase === 'waiting');
   if (openRooms.length === 0) {
-    el.lobbyRoomsList.innerHTML = `<div class="empty-lobby">暫時未有等待中嘅公開牌枱 — 按上方「快速找尋玩家」或「開私家枱」！</div>`;
+    el.lobbyRoomsList.innerHTML = `<div class="empty-lobby">${t('emptyLobby')}</div>`;
     return;
   }
 
   el.lobbyRoomsList.innerHTML = openRooms
     .map((r) => {
       const names = r.players
-        .map((p) => `${renderAvatarImg(p.avatar, 'sm')} ${escapeHtml(p.name)}`)
-        .join('、');
+        .map((p) => `${renderAvatarImg(p.avatar, 'sm')} ${escapeHtml(localizePlayerName(p.name))}`)
+        .join(isEn() ? ', ' : '、');
       const full = r.humanCount >= 4;
       return `
         <div class="room-list-card">
@@ -708,9 +819,9 @@ function renderLobby(rooms) {
             <span class="room-list-title">${escapeHtml(r.title)}</span>
             <span class="room-list-code">${escapeHtml(r.code)}</span>
           </div>
-          <div class="room-list-meta">等待中 (${r.humanCount}/4 人)：${names}</div>
+          <div class="room-list-meta">${isEn() ? `Waiting (${r.humanCount}/4): ` : `等待中 (${r.humanCount}/4 人)：`}${names}</div>
           <button type="button" class="btn btn-emerald btn-sm join-lobby-btn" data-code="${escapeHtml(r.code)}" ${full ? 'disabled' : ''}>
-            ${full ? '已滿座' : '入枱對打'}
+            ${full ? (isEn() ? 'Full' : '已滿座') : (isEn() ? 'Join Table' : '入枱對打')}
           </button>
         </div>
       `;
@@ -892,25 +1003,28 @@ function animateRoundScoreRollup() {
 // ---------- Play FX Animations ----------
 function triggerPlayFx(play, actorName) {
   if (!el.playFxLayer || !play) return;
+  const en = isEn();
+  const locActor = localizePlayerName(actorName);
+  const locCombo = localizeComboLabel(play.combo);
 
   let fxKind = 'lead';
   let stampText = '';
 
   if (!play.faceUp) {
     fxKind = 'discard';
-    stampText = `💨 ${actorName} 暗墊 ${play.count} 隻`;
+    stampText = en ? `💨 ${locActor} folded ${play.count}` : `💨 ${actorName} 暗墊 ${play.count} 隻`;
   } else if (play.combo?.isSupreme) {
     fxKind = 'supreme';
-    stampText = `👑 ${actorName} 至尊山雞・先出無敵！`;
+    stampText = en ? `👑 ${locActor} — SUPREME PAIR!` : `👑 ${actorName} 至尊山雞・先出無敵！`;
   } else if (play.combo?.isQuartet) {
     fxKind = 'quartet';
-    stampText = `🔥 ${actorName} 賀四大！【${play.combo.label}】`;
+    stampText = en ? `🔥 ${locActor} GRAND QUARTET! [${locCombo}]` : `🔥 ${actorName} 賀四大！【${play.combo.label}】`;
   } else if (play.mode === 'beat') {
     fxKind = 'beat';
-    stampText = `⚡ ${actorName} 打！【${play.combo?.label || ''}】`;
+    stampText = en ? `⚡ ${locActor} Beat It! [${locCombo}]` : `⚡ ${actorName} 打！【${play.combo?.label || ''}】`;
   } else {
     fxKind = 'lead';
-    stampText = `🀄 ${actorName} 打出【${play.combo?.label || ''}】`;
+    stampText = en ? `🀄 ${locActor} led [${locCombo}]` : `🀄 ${actorName} 打出【${play.combo?.label || ''}】`;
   }
 
   if (play.faceUp) {
@@ -1031,11 +1145,17 @@ function onRoomState(state) {
 
   el.hudRoomCode.textContent = state.code;
   if (state.phase === 'waiting') {
-    el.hudRoundInfo.textContent = `${state.title} · 等待開局`;
+    el.hudRoundInfo.textContent = isEn() ? `${state.title} · Waiting` : `${state.title} · 等待開局`;
   } else {
     const banker = state.seats[state.bankerSeat];
-    const streakTxt = state.bankerStreak === 0 ? `初莊 ×${state.bankerMult}` : `連莊 ${state.bankerStreak} · ×${state.bankerMult}`;
-    el.hudRoundInfo.textContent = `第 ${state.roundNumber} 局 · 莊家：${banker?.name || ''} (${streakTxt})`;
+    const bankerName = localizePlayerName(banker?.name || '');
+    if (isEn()) {
+      const streakTxt = state.bankerStreak === 0 ? `1st Banker ×${state.bankerMult}` : `Streak ${state.bankerStreak} · ×${state.bankerMult}`;
+      el.hudRoundInfo.textContent = `Round ${state.roundNumber} · Banker: ${bankerName} (${streakTxt})`;
+    } else {
+      const streakTxt = state.bankerStreak === 0 ? `初莊 ×${state.bankerMult}` : `連莊 ${state.bankerStreak} · ×${state.bankerMult}`;
+      el.hudRoundInfo.textContent = `第 ${state.roundNumber} 局 · 莊家：${banker?.name || ''} (${streakTxt})`;
+    }
   }
 
   // Sync own avatar on reconnect so local test buttons always match active seat
@@ -1082,7 +1202,7 @@ function renderSeats(state) {
     if (!seatObj) {
       slot.innerHTML = `
         <div class="seat-card">
-          <div class="seat-name" style="color: var(--text-muted)">空位（可補電腦）</div>
+          <div class="seat-name" style="color: var(--text-muted)">${isEn() ? 'Open Seat (AI Fill)' : '空位（可補電腦）'}</div>
         </div>
       `;
       continue;
@@ -1118,19 +1238,21 @@ function renderSeats(state) {
       </div>
     `;
 
+    const en = isEn();
+    const dispName = localizePlayerName(seatObj.name);
     slot.innerHTML = `
       <div class="seat-card ${isTurn ? 'is-turn' : ''} ${isMe ? 'is-me' : ''}" data-seat="${s}">
         ${bubbleHtml}
         <div class="seat-header-line">
           ${avatarWrapHtml}
           <div class="seat-name-row">
-            <span class="seat-name">${escapeHtml(seatObj.name)}${isMe ? ' (你)' : ''}</span>
-            ${isBanker ? '<span class="banker-chip">莊</span>' : ''}
+            <span class="seat-name">${escapeHtml(dispName)}${isMe ? (en ? ' (You)' : ' (你)') : ''}</span>
+            ${isBanker ? `<span class="banker-chip">${en ? 'BNK' : '莊'}</span>` : ''}
           </div>
         </div>
         <div class="seat-stats">
-          <span class="stat-tricks">${seatObj.tricksWon} 棟</span>
-          <span class="stat-score ${scoreCls}">總分 ${scoreStr}</span>
+          <span class="stat-tricks">${en ? `${seatObj.tricksWon} Tricks` : `${seatObj.tricksWon} 棟`}</span>
+          <span class="stat-score ${scoreCls}">${en ? `Pts ${scoreStr}` : `總分 ${scoreStr}`}</span>
         </div>
         ${backsHtml}
       </div>
@@ -1147,37 +1269,52 @@ function renderTrickBoard(state, newlyPlayedSeq = null) {
   };
   Object.values(zoneMap).forEach((z) => { z.innerHTML = ''; });
 
+  const en = isEn();
   if (state.phase !== 'playing') {
-    el.trickStatusBanner.textContent = state.phase === 'waiting' ? '等待街坊齊腳開局' : `第 ${state.roundNumber} 局已結束`;
+    el.trickStatusBanner.textContent = state.phase === 'waiting'
+      ? (en ? 'Waiting for players to start' : '等待街坊齊腳開局')
+      : (en ? `Round ${state.roundNumber} Complete` : `第 ${state.roundNumber} 局已結束`);
     el.bonusBanner.hidden = true;
     el.trickResultToast.hidden = true;
     return;
   }
 
   const turnPlayer = state.seats[state.turnSeat];
+  const turnName = localizePlayerName(turnPlayer?.name || '');
   const isMyTurn = state.turnSeat === state.mySeat && !state.trickResolving;
   if (state.trickResolving && state.lastTrickResult) {
-    el.trickStatusBanner.textContent = `第 ${state.trickNumber} 巡結算中...`;
+    el.trickStatusBanner.textContent = en ? `Settling Trick ${state.trickNumber}...` : `第 ${state.trickNumber} 巡結算中...`;
   } else if (state.trickPlays.length === 0) {
     el.trickStatusBanner.textContent = isMyTurn
-      ? `第 ${state.trickNumber} 巡 · 輪到你先出（領牌）！`
-      : `第 ${state.trickNumber} 巡 · 等待 ${turnPlayer?.name} 領出...`;
+      ? (en ? `Trick ${state.trickNumber} · Your Turn to Lead!` : `第 ${state.trickNumber} 巡 · 輪到你先出（領牌）！`)
+      : (en ? `Trick ${state.trickNumber} · Waiting for ${turnName} to lead...` : `第 ${state.trickNumber} 巡 · 等待 ${turnPlayer?.name} 領出...`);
   } else {
     const winPlayer = state.seats[state.currentWinnerSeat];
+    const winName = localizePlayerName(winPlayer?.name || '');
+    const winCombo = localizeComboLabel(state.currentWinningCombo);
     el.trickStatusBanner.textContent = isMyTurn
-      ? `第 ${state.trickNumber} 巡 · 現時最大：${winPlayer?.name}【${state.currentWinningCombo?.label}】· 到你出 ${state.requiredCount} 隻！`
-      : `第 ${state.trickNumber} 巡 · 現時最大：${winPlayer?.name}【${state.currentWinningCombo?.label}】· 等 ${turnPlayer?.name}`;
+      ? (en ? `Trick ${state.trickNumber} · Leading: ${winName} [${winCombo}] · Play ${state.requiredCount}!` : `第 ${state.trickNumber} 巡 · 現時最大：${winPlayer?.name}【${state.currentWinningCombo?.label}】· 到你出 ${state.requiredCount} 隻！`)
+      : (en ? `Trick ${state.trickNumber} · Leading: ${winName} [${winCombo}] · ${turnName}'s turn` : `第 ${state.trickNumber} 巡 · 現時最大：${winPlayer?.name}【${state.currentWinningCombo?.label}】· 等 ${turnPlayer?.name}`);
   }
 
   if (state.lastBonusEvent) {
-    el.bonusBanner.textContent = `🎉 ${state.lastBonusEvent.actorName} ${state.lastBonusEvent.title} (+${state.lastBonusEvent.deltas[state.lastBonusEvent.actorSeat]} 分)`;
+    const bActor = localizePlayerName(state.lastBonusEvent.actorName);
+    const bTitle = localizeBonusTitle(state.lastBonusEvent.title);
+    const bPts = state.lastBonusEvent.deltas[state.lastBonusEvent.actorSeat];
+    el.bonusBanner.textContent = en
+      ? `🎉 ${bActor} ${bTitle} (+${bPts} pts)`
+      : `🎉 ${state.lastBonusEvent.actorName} ${state.lastBonusEvent.title} (+${bPts} 分)`;
     el.bonusBanner.hidden = false;
   } else {
     el.bonusBanner.hidden = true;
   }
 
   if (state.trickResolving && state.lastTrickResult) {
-    el.trickResultToast.textContent = `✨ ${state.lastTrickResult.winnerName} 贏得 +${state.lastTrickResult.tricksGained} 棟（${state.lastTrickResult.comboLabel}）`;
+    const rwName = localizePlayerName(state.lastTrickResult.winnerName);
+    const rwCombo = localizeComboLabel(state.lastTrickResult.comboLabel);
+    el.trickResultToast.textContent = en
+      ? `✨ ${rwName} won +${state.lastTrickResult.tricksGained} trick${state.lastTrickResult.tricksGained > 1 ? 's' : ''} (${rwCombo})`
+      : `✨ ${state.lastTrickResult.winnerName} 贏得 +${state.lastTrickResult.tricksGained} 棟（${state.lastTrickResult.comboLabel}）`;
     el.trickResultToast.hidden = false;
   } else {
     el.trickResultToast.hidden = true;
@@ -1199,19 +1336,19 @@ function renderTrickBoard(state, newlyPlayedSeq = null) {
         return `
           <div class="play-tile-wrap" ${idxStyle}>
             ${renderDominoSvg(t)}
-            <span class="tile-name-pill ${t.suit}">${escapeHtml(t.name)}</span>
+            <span class="tile-name-pill ${t.suit}">${escapeHtml(localizeTileName(t))}</span>
           </div>
         `;
       })
       .join('');
 
     const ownDiscardNames = !play.faceUp && play.seat === state.mySeat
-      ? play.tiles.filter((t) => !t.hidden && t.name).map((t) => t.name).join('+')
+      ? play.tiles.filter((t) => !t.hidden && t.name).map((t) => localizeTileName(t)).join('+')
       : '';
 
     const tagHtml = play.faceUp
-      ? `<span class="play-combo-tag">${isWin ? '👑 ' : ''}${escapeHtml(play.combo?.label || '')}</span>`
-      : `<span class="play-combo-tag discard">已暗墊 ${play.count} 隻${ownDiscardNames ? ` (${escapeHtml(ownDiscardNames)})` : ''}</span>`;
+      ? `<span class="play-combo-tag">${isWin ? '👑 ' : ''}${escapeHtml(localizeComboLabel(play.combo))}</span>`
+      : `<span class="play-combo-tag discard">${en ? `Folded ${play.count}` : `已暗墊 ${play.count} 隻`}${ownDiscardNames ? ` (${escapeHtml(ownDiscardNames)})` : ''}</span>`;
 
     const animCls = isJustPlayed
       ? `just-played from-${pos} ${play.faceUp ? '' : 'is-discard'}`
@@ -1227,17 +1364,18 @@ function renderTrickBoard(state, newlyPlayedSeq = null) {
 }
 
 function renderOverlays(state, animateRollup = false) {
+  const en = isEn();
   if (state.phase === 'waiting') {
     el.waitingOverlay.hidden = false;
     el.roundOverOverlay.hidden = true;
-    el.waitingTitle.textContent = `${state.title} — 等待開局`;
+    el.waitingTitle.textContent = en ? `${state.title} — Waiting Room` : `${state.title} — 等待開局`;
     el.waitingRoomCode.textContent = state.code;
     el.waitingSeatsGrid.innerHTML = state.seats
       .map((s, idx) => {
         if (!s) {
-          return `<div class="waiting-seat-pill empty">座位 ${idx + 1}：空位（開局自動補電腦）</div>`;
+          return `<div class="waiting-seat-pill empty">${en ? `Seat ${idx + 1}: Open (AI fills on start)` : `座位 ${idx + 1}：空位（開局自動補電腦）`}</div>`;
         }
-        return `<div class="waiting-seat-pill">${renderAvatarImg(s.avatar, 'md')} <span>座位 ${idx + 1}：${escapeHtml(s.name)}</span></div>`;
+        return `<div class="waiting-seat-pill">${renderAvatarImg(s.avatar, 'md')} <span>${en ? `Seat ${idx + 1}: ` : `座位 ${idx + 1}：`}${escapeHtml(localizePlayerName(s.name))}</span></div>`;
       })
       .join('');
     el.startMatchBtn.hidden = !state.isHost;
@@ -1254,9 +1392,7 @@ function renderOverlays(state, animateRollup = false) {
         btn.setAttribute('aria-pressed', String(isAct));
       });
     }
-    el.waitingHint.textContent = state.isHost
-      ? '你可以等最多 4 位真人玩家入枱，或者隨時按下方掣補電腦開打！'
-      : '已入座！等待枱主按「開始遊戲」開局，途中可以先喺右邊飲茶吹水！';
+    el.waitingHint.textContent = state.isHost ? t('waitingHintHost') : t('waitingHintGuest');
     return;
   }
 
@@ -1265,14 +1401,20 @@ function renderOverlays(state, animateRollup = false) {
   if (state.phase === 'round_over' && state.lastRoundSummary) {
     const sum = state.lastRoundSummary;
     el.roundOverOverlay.hidden = false;
-    el.roundOverBadge.textContent = `第 ${sum.roundNumber} 局結算`;
+    el.roundOverBadge.textContent = en ? `Round ${sum.roundNumber} Results` : `第 ${sum.roundNumber} 局結算`;
     const winnerPlayer = sum.players[sum.winnerSeat];
-    el.roundOverHeadline.innerHTML = `🏆 ${renderAvatarImg(winnerPlayer.avatar, 'md')} ${escapeHtml(winnerPlayer.name)} 結牌勝出！`;
-    el.roundOverSub.textContent = `結牌牌型：【${sum.winningComboLabel}】· ${sum.closeReason} · 本局莊家倍數 ×${sum.bankerMult}`;
+    const winDispName = localizePlayerName(winnerPlayer.name);
+    el.roundOverHeadline.innerHTML = en
+      ? `🏆 ${renderAvatarImg(winnerPlayer.avatar, 'md')} ${escapeHtml(winDispName)} Wins the Round!`
+      : `🏆 ${renderAvatarImg(winnerPlayer.avatar, 'md')} ${escapeHtml(winnerPlayer.name)} 結牌勝出！`;
+    el.roundOverSub.textContent = en
+      ? `Winning Play: [${localizeComboLabel(sum.winningComboLabel)}] · ${localizeCloseReason(sum.closeReason)} · Banker ×${sum.bankerMult}`
+      : `結牌牌型：【${sum.winningComboLabel}】· ${sum.closeReason} · 本局莊家倍數 ×${sum.bankerMult}`;
 
     el.roundScoreTbody.innerHTML = sum.breakdown
       .map((row) => {
         const p = sum.players[row.seat];
+        const pName = localizePlayerName(p.name);
         const isW = row.seat === sum.winnerSeat;
         const isB = row.seat === sum.bankerSeat;
         const deltaStr = row.delta > 0 ? `+${row.delta}` : `${row.delta}`;
@@ -1282,9 +1424,9 @@ function renderOverlays(state, animateRollup = false) {
         const prevTotStr = prevTot > 0 ? `+${prevTot}` : `${prevTot}`;
         return `
           <tr class="${isW ? 'winner-row' : ''}">
-            <td>${renderAvatarImg(p.avatar, 'md')} ${escapeHtml(p.name)} ${isB ? '<span class="banker-chip">莊</span>' : ''}</td>
-            <td><strong>${row.tricks} 棟</strong></td>
-            <td>${escapeHtml(row.role)}</td>
+            <td>${renderAvatarImg(p.avatar, 'md')} ${escapeHtml(pName)} ${isB ? `<span class="banker-chip">${en ? 'BNK' : '莊'}</span>` : ''}</td>
+            <td><strong>${en ? `${row.tricks} Tricks` : `${row.tricks} 棟`}</strong></td>
+            <td>${escapeHtml(localizeSettlementRole(row.role))}</td>
             <td class="${deltaCls}"><span ${animateRollup ? `data-rollup-from="0" data-rollup-target="${row.delta}"` : ''}>${animateRollup ? '0' : deltaStr}</span></td>
             <td><strong ${animateRollup ? `data-rollup-from="${prevTot}" data-rollup-target="${p.totalScore}"` : ''}>${animateRollup ? prevTotStr : totStr}</strong></td>
           </tr>
@@ -1297,12 +1439,17 @@ function renderOverlays(state, animateRollup = false) {
     }
 
     const nextBanker = sum.players[sum.nextBankerSeat];
+    const nextBName = localizePlayerName(nextBanker.name);
     const nextMult = sum.nextBankerStreak + 2;
-    el.nextBankerNotice.textContent = sum.bankerRetained
-      ? `🔥 ${nextBanker.name} 成功連莊！下一局（第 ${sum.roundNumber + 1} 局）莊家倍數升級至 ×${nextMult}！`
-      : `🔄 過莊！下一局（第 ${sum.roundNumber + 1} 局）由 ${nextBanker.name} 做新莊家（×${nextMult}）！`;
+    el.nextBankerNotice.textContent = en
+      ? (sum.bankerRetained
+          ? `🔥 ${nextBName} keeps the Banker Streak! Round ${sum.roundNumber + 1} multiplier rises to ×${nextMult}!`
+          : `🔄 New Banker! ${nextBName} becomes Banker for Round ${sum.roundNumber + 1} (×${nextMult})!`)
+      : (sum.bankerRetained
+          ? `🔥 ${nextBanker.name} 成功連莊！下一局（第 ${sum.roundNumber + 1} 局）莊家倍數升級至 ×${nextMult}！`
+          : `🔄 過莊！下一局（第 ${sum.roundNumber + 1} 局）由 ${nextBanker.name} 做新莊家（×${nextMult}）！`);
 
-    el.nextRoundBtn.textContent = `🎲 開始第 ${sum.roundNumber + 1} 局`;
+    el.nextRoundBtn.textContent = en ? `🎲 Start Round ${sum.roundNumber + 1}` : `🎲 開始第 ${sum.roundNumber + 1} 局`;
     el.nextRoundBtn.hidden = !state.isHost;
     el.waitHostNextText.hidden = state.isHost;
     return;
@@ -1331,13 +1478,18 @@ function renderSpecialHandBanner(state) {
   }
 
   el.specialHandBanner.hidden = false;
+  const en = isEn();
   el.specialHandBanner.innerHTML = specials
     .map((sp) => {
       const idsAttr = sp.tiles.map((t) => t.id).join(',');
       if (sp.combo.isSupreme) {
-        return `<button type="button" class="special-combo-chip" data-combo-ids="${idsAttr}">👑 你手上有【至尊】(大頭六＋山雞)！撳呢度即揀（先出無敵）</button>`;
+        return `<button type="button" class="special-combo-chip" data-combo-ids="${idsAttr}">${
+          en ? '👑 You hold [Supreme Pair] (Big 6 + Rooster 3)! Tap to select (Unbeatable Lead)' : '👑 你手上有【至尊】(大頭六＋山雞)！撳呢度即揀（先出無敵）'
+        }</button>`;
       }
-      return `<button type="button" class="special-combo-chip" data-combo-ids="${idsAttr}">🔥 你手上有【${escapeHtml(sp.combo.label)}】(四大)！撳呢度即揀</button>`;
+      return `<button type="button" class="special-combo-chip" data-combo-ids="${idsAttr}">${
+        en ? `🔥 You hold [${escapeHtml(localizeComboLabel(sp.combo))}] (Grand Quartet)! Tap to select` : `🔥 你手上有【${escapeHtml(sp.combo.label)}】(四大)！撳呢度即揀`
+      }</button>`;
     })
     .join('');
 }
@@ -1348,16 +1500,14 @@ function renderMyHand(state) {
     return;
   }
 
+  const en = isEn();
   const isMyTurn = state.turnSeat === state.mySeat && !state.trickResolving;
   const dealCls = isDealingRound ? 'dealing' : '';
   el.myHandContainer.innerHTML = state.myHand
     .map((tile, idx) => {
       const sel = selectedTileIds.has(tile.id);
-      const shortTag = tile.code === 'm6_24'
-        ? '大頭六'
-        : tile.code === 'm3_12'
-          ? '山雞'
-          : tile.name;
+      const shortTag = localizeTileName(tile);
+      const suitLabel = tile.suit === 'civil' ? (en ? 'Civil' : '文子') : (en ? 'Military' : '武子');
       return `
         <button
           type="button"
@@ -1365,7 +1515,7 @@ function renderMyHand(state) {
           style="--deal-idx:${idx}"
           data-tile-id="${tile.id}"
           aria-pressed="${sel}"
-          aria-label="${escapeHtml(tile.fullName)}（${tile.suit === 'civil' ? '文子' : '武子'}）"
+          aria-label="${escapeHtml(localizeTileFullName(tile))} (${suitLabel})"
           ${!isMyTurn ? 'data-wait="1"' : ''}
         >
           ${renderDominoSvg(tile)}
@@ -1383,6 +1533,7 @@ function renderActionBar(state) {
   }
   el.actionBar.hidden = false;
 
+  const en = isEn();
   const isMyTurn = state.turnSeat === state.mySeat && !state.trickResolving;
   const isLead = state.trickPlays.length === 0;
   const ids = [...selectedTileIds];
@@ -1397,19 +1548,23 @@ function renderActionBar(state) {
   el.discardFaceDownBtn.classList.remove('btn-discard-ready');
 
   if (!isMyTurn) {
-    const turnName = state.seats[state.turnSeat]?.name || '其他玩家';
+    const turnName = localizePlayerName(state.seats[state.turnSeat]?.name || (en ? 'opponent' : '其他玩家'));
+    el.playFaceUpBtn.textContent = isLead ? t('playFaceUpLead') : t('playFaceUpBeat');
+    if (!isLead) el.discardFaceDownBtn.textContent = en ? `Fold ${state.requiredCount}` : `暗墊 ${state.requiredCount} 隻`;
     el.selectionPreview.textContent = state.trickResolving
-      ? '結算呢棟牌緊...'
-      : `等待 ${turnName} 出牌...（可先預揀手牌）`;
+      ? (en ? 'Settling this trick...' : '結算呢棟牌緊...')
+      : (en ? `Waiting for ${turnName}... (you can pre-select tiles)` : `等待 ${turnName} 出牌...（可先預揀手牌）`);
     el.playFaceUpBtn.disabled = true;
     el.discardFaceDownBtn.disabled = true;
     return;
   }
 
   if (isLead) {
-    el.playFaceUpBtn.textContent = '打出牌 (領出)';
+    el.playFaceUpBtn.textContent = t('playFaceUpLead');
     if (ids.length === 0) {
-      el.selectionPreview.textContent = '輪到你先出（領牌）！揀 1～4 隻合法天九牌型打出';
+      el.selectionPreview.textContent = en
+        ? 'Your lead! Pick 1–4 tiles forming any valid Tien Gow combo.'
+        : '輪到你先出（領牌）！揀 1～4 隻合法天九牌型打出';
       el.playFaceUpBtn.disabled = true;
       return;
     }
@@ -1425,34 +1580,42 @@ function renderActionBar(state) {
     });
     if (check.ok) {
       const extra = check.combo.isSupreme
-        ? ' 👑 山雞先出無敵！'
+        ? (en ? ' 👑 Unbeatable Lead!' : ' 👑 山雞先出無敵！')
         : check.combo.isQuartet
-          ? ' 🔥 賀四大！'
+          ? (en ? ' 🔥 Grand Quartet!' : ' 🔥 賀四大！')
           : '';
-      el.selectionPreview.textContent = `✅ 合法牌型：【${check.combo.label}】${extra}`;
+      el.selectionPreview.textContent = en
+        ? `✅ Valid Combo: [${localizeComboLabel(check.combo)}]${extra}`
+        : `✅ 合法牌型：【${check.combo.label}】${extra}`;
       el.playFaceUpBtn.disabled = false;
       el.playFaceUpBtn.classList.add('btn-ready-pulse');
     } else {
-      el.selectionPreview.textContent = `⚠️ ${check.error}`;
+      el.selectionPreview.textContent = `⚠️ ${localizeValidationError(check.error)}`;
       el.playFaceUpBtn.disabled = true;
     }
   } else {
-    el.playFaceUpBtn.textContent = '打！';
-    el.discardFaceDownBtn.textContent = `暗墊 ${state.requiredCount} 隻`;
+    el.playFaceUpBtn.textContent = t('playFaceUpBeat');
+    el.discardFaceDownBtn.textContent = en ? `Fold ${state.requiredCount}` : `暗墊 ${state.requiredCount} 隻`;
 
-    // Check upfront if player has ANY beating combo (helps avoid confusion!)
     const possibleBeats = getBeatingCombos(state.myHand, state.currentWinningCombo, {
       isFinalTrick,
       playerTricksWon: myTricksWon,
     });
 
     if (ids.length !== state.requiredCount) {
+      const winLbl = localizeComboLabel(state.currentWinningCombo);
       if (isFinalTrick && myTricksWon === 0 && state.requiredCount === 1) {
-        el.selectionPreview.textContent = '⚠️ 尾巡 0 棟規矩：不可單支結牌，請揀 1 隻按「暗墊」';
+        el.selectionPreview.textContent = en
+          ? '⚠️ 0-Trick Final Rule: cannot win 1-tile final trick — select 1 tile and Fold.'
+          : '⚠️ 尾巡 0 棟規矩：不可單支結牌，請揀 1 隻按「暗墊」';
       } else if (possibleBeats.length === 0) {
-        el.selectionPreview.textContent = `冇牌大過【${state.currentWinningCombo?.label}】→ 揀 ${state.requiredCount} 隻按「暗墊」(已揀 ${ids.length})`;
+        el.selectionPreview.textContent = en
+          ? `Can't beat [${winLbl}] → select ${state.requiredCount} to Fold (${ids.length}/${state.requiredCount})`
+          : `冇牌大過【${state.currentWinningCombo?.label}】→ 揀 ${state.requiredCount} 隻按「暗墊」(已揀 ${ids.length})`;
       } else {
-        el.selectionPreview.textContent = `請揀選剛好 ${state.requiredCount} 隻牌（已揀 ${ids.length} 隻）`;
+        el.selectionPreview.textContent = en
+          ? `Select exactly ${state.requiredCount} tile${state.requiredCount > 1 ? 's' : ''} (${ids.length}/${state.requiredCount})`
+          : `請揀選剛好 ${state.requiredCount} 隻牌（已揀 ${ids.length} 隻）`;
       }
       el.playFaceUpBtn.disabled = true;
       el.discardFaceDownBtn.disabled = true;
@@ -1473,13 +1636,17 @@ function renderActionBar(state) {
     });
 
     if (beatCheck.ok) {
-      el.selectionPreview.textContent = `✅ 【${beatCheck.combo.label}】大過【${state.currentWinningCombo?.label}】！按「打！」或「暗墊」`;
+      el.selectionPreview.textContent = en
+        ? `✅ [${localizeComboLabel(beatCheck.combo)}] beats [${localizeComboLabel(state.currentWinningCombo)}]! Click "Beat It!" or Fold`
+        : `✅ 【${beatCheck.combo.label}】大過【${state.currentWinningCombo?.label}】！按「打！」或「暗墊」`;
       el.playFaceUpBtn.disabled = false;
       el.playFaceUpBtn.classList.add('btn-ready-pulse');
     } else {
       const previewCombo = classifyCombo(selectedTiles);
-      const comboPrefix = previewCombo ? `【${previewCombo.label}】` : '';
-      el.selectionPreview.textContent = `${comboPrefix}${beatCheck.error}`;
+      const comboPrefix = previewCombo
+        ? (en ? `[${localizeComboLabel(previewCombo)}] ` : `【${previewCombo.label}】`)
+        : '';
+      el.selectionPreview.textContent = `${comboPrefix}${localizeValidationError(beatCheck.error)}`;
       el.playFaceUpBtn.disabled = true;
       el.discardFaceDownBtn.classList.add('btn-discard-ready');
     }
@@ -1493,11 +1660,11 @@ function appendChatEntry(entry) {
   div.className = `chat-msg ${entry.kind || 'chat'}`;
 
   if (entry.kind === 'system') {
-    div.textContent = entry.text;
+    div.textContent = localizeSystemChat(entry.text);
   } else if (entry.kind === 'emote') {
-    div.innerHTML = `<span class="chat-author">${renderAvatarImg(entry.avatar, 'sm')} ${escapeHtml(entry.name)}:</span> ${escapeHtml(entry.emoji || '')} ${escapeHtml(entry.text || '')}`;
+    div.innerHTML = `<span class="chat-author">${renderAvatarImg(entry.avatar, 'sm')} ${escapeHtml(localizePlayerName(entry.name))}:</span> ${escapeHtml(entry.emoji || '')} ${escapeHtml(entry.text || '')}`;
   } else {
-    div.innerHTML = `<span class="chat-author">${renderAvatarImg(entry.avatar, 'sm')} ${escapeHtml(entry.name)}:</span> ${escapeHtml(entry.text)}`;
+    div.innerHTML = `<span class="chat-author">${renderAvatarImg(entry.avatar, 'sm')} ${escapeHtml(localizePlayerName(entry.name))}:</span> ${escapeHtml(entry.text)}`;
   }
 
   el.chatMessages.appendChild(div);
@@ -1522,11 +1689,13 @@ function copyInviteLink() {
   const url = `${location.origin}/?room=${roomState.code}`;
   navigator.clipboard?.writeText(url).then(
     () => {
-      showToast(`已複製邀請連結（房號 ${roomState.code}）！直接貼去直播聊天室即可`);
-      announce('已複製邀請連結');
+      showToast(isEn()
+        ? `Invite link copied (Room ${roomState.code})! Share it with friends to join.`
+        : `已複製邀請連結（房號 ${roomState.code}）！直接貼去群組即可邀請朋友`);
+      announce(isEn() ? 'Invite link copied' : '已複製邀請連結');
     },
     () => {
-      showToast(`邀請連結：${url}`);
+      showToast(isEn() ? `Invite link: ${url}` : `邀請連結：${url}`);
     }
   );
 }
@@ -1588,7 +1757,179 @@ el.toggleTileNamesBtn?.addEventListener('click', () => {
   showTileNames = !showTileNames;
   document.body.classList.toggle('hide-tile-names', !showTileNames);
   el.toggleTileNamesBtn.setAttribute('aria-pressed', String(showTileNames));
-  el.toggleTileNamesBtn.textContent = showTileNames ? '開' : '關';
+  el.toggleTileNamesBtn.textContent = showTileNames ? t('onLabel') : t('offLabel');
+});
+
+// Language Switcher inside Settings (繁體中文 / English with Cantonese VO + English Subtitles)
+function applyLanguageToStaticDom() {
+  const en = isEn();
+  document.documentElement.lang = en ? 'en' : 'zh-HK';
+  document.title = t('pageTitle');
+  if (!en) hideVoiceSubtitle();
+
+  const setText = (sel, val) => {
+    const node = document.querySelector(sel);
+    if (node) node.textContent = val;
+  };
+  const setHtml = (sel, val) => {
+    const node = document.querySelector(sel);
+    if (node) node.innerHTML = val;
+  };
+
+  // Topbar & HUD
+  setText('.hud-code > span', t('roomCodeLbl'));
+  setText('#copyInviteBtn .btn-lbl-long', t('copyLinkLong'));
+  setText('#copyInviteBtn .btn-lbl-short', t('copyLinkShort'));
+  setText('#toggleCheatSheetBtn .btn-lbl-long', t('cheatSheetLong'));
+  setText('#toggleCheatSheetBtn .btn-lbl-short', t('cheatSheetShort'));
+  setText('#openSettingsBtn .btn-lbl-long', t('settingsLong'));
+  setText('#leaveRoomBtn .btn-lbl-long', t('leaveRoomLong'));
+  setText('#leaveRoomBtn .btn-lbl-short', t('leaveRoomShort'));
+  if (el.mobileChatToggleBtn) {
+    const badgeHtml = el.mobileUnreadBadge ? el.mobileUnreadBadge.outerHTML : '';
+    el.mobileChatToggleBtn.innerHTML = `💬 ${t('chatMobile')} ${badgeHtml}`;
+    el.mobileUnreadBadge = document.getElementById('mobileUnreadBadge');
+  }
+
+  // Lobby Street Fighter Header & Buttons
+  setText('.sf-main-title', t('sfMainTitle'));
+  setText('#openTutorialBtn .btn-lbl-long', t('tutorialLong'));
+  setText('#openTutorialBtn .btn-lbl-short', t('tutorialShort'));
+  setText('.sf-name-label', t('playerNameLabel'));
+  if (el.playerNameInput) el.playerNameInput.placeholder = t('playerNamePlaceholder');
+  setText('#avatarPickerLabel', t('rosterTitle'));
+  setText('.sf-roster-hint', t('rosterHint'));
+  setHtml('#startSoloBtn .sf-btn-label', t('soloBtnLabel'));
+  setText('#startSoloBtn .sf-btn-sub', t('soloBtnSub'));
+  setText('#quickMatchBtn .sf-btn-label', t('quickBtnLabel'));
+  setText('#quickMatchBtn .sf-btn-sub', t('quickBtnSub'));
+  setText('.sf-private-head .sf-btn-badge', t('privateBadge'));
+  setText('.sf-private-head .sf-private-sub', t('privateSub'));
+  setText('#createRoomBtn .sf-sub-text', t('createPrivateBtn'));
+  setText('#openJoinPrivateBtn .sf-sub-text', t('joinPrivateBtn'));
+  setText('.sf-open-tables-head h2', t('openTablesHeading'));
+  setText('.sf-open-tables-head .muted-text', t('openTablesSub'));
+  setText('.felt-watermark .wm-sub', t('wmSub'));
+
+  // Waiting & Round Over Static Labels
+  setText('.waiting-code-box > span', t('waitingCodeLabel'));
+  setText('#waitingCopyBtn', t('waitingCopyBtn'));
+  setText('.waiting-timer-lbl', t('waitingTimerLbl'));
+  setText('#startMatchBtn', t('startMatchBtn'));
+  setText('#waitHostNextText', t('waitHostNext'));
+  const ths = document.querySelectorAll('.score-table thead th');
+  if (ths.length >= 5) {
+    ths[0].textContent = t('thPlayer');
+    ths[1].textContent = t('thTricks');
+    ths[2].textContent = t('thStatus');
+    ths[3].textContent = t('thRoundScore');
+    ths[4].textContent = t('thTotalScore');
+  }
+
+  // Action Bar
+  setText('#playFaceUpBtn', t('playFaceUpLead'));
+  setText('#hintComboBtn', t('hintBtn'));
+  setText('#clearSelectionBtn', t('clearBtn'));
+
+  // Chat Sidebar & Emotes
+  setText('.sidebar-header h2', t('sidebarHeading'));
+  setText('#sidebarRefBtn', t('sidebarCheatSheet'));
+  setText('#closeMobileChatBtn', t('closeMobileChat'));
+  if (el.chatInput) el.chatInput.placeholder = t('chatPlaceholder');
+  setText('#chatForm button[type="submit"]', t('chatSend'));
+
+  const emoteRow = document.querySelector('.emote-row');
+  if (emoteRow) {
+    emoteRow.innerHTML = EMOTE_ITEMS.map(
+      (it) => `<button type="button" class="emote-btn" data-emoji="${it.emoji}" data-text="${escapeHtml(en ? it.en : it.zh)}" title="${escapeHtml(en ? it.en : it.zh)}">${it.emoji}</button>`
+    ).join('');
+  }
+  const phraseRow = document.querySelector('.phrase-row');
+  if (phraseRow) {
+    phraseRow.innerHTML = PHRASE_ITEMS.map(
+      (it) => `<button type="button" class="phrase-btn" data-emoji="${it.emoji}" data-text="${escapeHtml(en ? it.enText : it.zhText)}">${escapeHtml(en ? it.enLabel : it.zhLabel)}</button>`
+    ).join('');
+  }
+
+  // Cheat Sheet Dialog
+  setText('#cheatSheetTitle', t('csTitle'));
+  setText('.cs-dialog-sub', t('csSub'));
+  setText('#downloadChartBtn', t('csDownload'));
+  if (el.cheatSheetBody) el.cheatSheetBody.innerHTML = renderDockedCheatSheetHtml();
+
+  // Settings Dialog
+  setText('#settingsDialogTitle', t('settingsTitle'));
+  setText('#settingsDialog .audio-dialog-sub', t('settingsSub'));
+  setText('#settingsLangLabel', t('langLabel'));
+  setText('#settingsLangHint', t('langHint'));
+  setText('label[for="bgmVolSlider"]', t('bgmLabel'));
+  setText('label[for="sfxVolSlider"]', t('sfxLabel'));
+  setText('label[for="voiceVolSlider"]', t('voiceLabel'));
+  const timerLblEl = el.settingsTimerBadge?.previousElementSibling;
+  if (timerLblEl) timerLblEl.textContent = t('timerLabel');
+  const tileNamesLblEl = el.toggleTileNamesBtn?.previousElementSibling;
+  if (tileNamesLblEl) tileNamesLblEl.textContent = t('tileNamesLabel');
+  setText('#testBeatVoiceBtn', t('testBeatBtn'));
+  setText('#testCutInBtn', t('testCutInBtn'));
+  setText('#settingsTutorialBtn', t('settingsTutBtn'));
+  setText('#testClackBtn', t('testClackBtn'));
+
+  // Sync Language Pills active state
+  if (el.settingsLangPills) {
+    const cur = getLang();
+    el.settingsLangPills.querySelectorAll('.lang-opt-btn').forEach((btn) => {
+      const act = btn.dataset.lang === cur;
+      btn.classList.toggle('active', act);
+      btn.setAttribute('aria-pressed', String(act));
+    });
+  }
+
+  // Join Private Dialog & Tutorial Dialog Headers
+  setText('#joinPrivateTitle', t('joinTitle'));
+  setText('#joinPrivateDialog .audio-dialog-sub', t('joinSub'));
+  setText('label[for="joinCodeInput"]', t('joinCodeLabel'));
+  if (el.joinCodeInput) el.joinCodeInput.placeholder = t('joinCodePlaceholder');
+  setText('#joinCodeForm button[type="submit"]', t('joinSubmitBtn'));
+  setText('#tutorialDialogTitle', t('tutTitle'));
+  setText('#tutorialDialog .audio-dialog-sub', t('tutSub'));
+
+  // Re-render dynamic views live
+  renderCharacterPicker();
+  renderLobby(lastLobbyRooms);
+  syncAudioButtons();
+  tutorial.refresh?.();
+  if (roomState) {
+    if (roomState.phase === 'waiting') {
+      el.hudRoundInfo.textContent = en ? `${roomState.title} · Waiting` : `${roomState.title} · 等待開局`;
+    } else {
+      const banker = roomState.seats[roomState.bankerSeat];
+      const bankerName = localizePlayerName(banker?.name || '');
+      if (en) {
+        const streakTxt = roomState.bankerStreak === 0 ? `1st Banker ×${roomState.bankerMult}` : `Streak ${roomState.bankerStreak} · ×${roomState.bankerMult}`;
+        el.hudRoundInfo.textContent = `Round ${roomState.roundNumber} · Banker: ${bankerName} (${streakTxt})`;
+      } else {
+        const streakTxt = roomState.bankerStreak === 0 ? `初莊 ×${roomState.bankerMult}` : `連莊 ${roomState.bankerStreak} · ×${roomState.bankerMult}`;
+        el.hudRoundInfo.textContent = `第 ${roomState.roundNumber} 局 · 莊家：${banker?.name || ''} (${streakTxt})`;
+      }
+    }
+    renderSeats(roomState);
+    renderTrickBoard(roomState, null);
+    renderOverlays(roomState, false);
+    renderSpecialHandBanner(roomState);
+    renderMyHand(roomState);
+    renderActionBar(roomState);
+  }
+}
+
+onLangChange(() => applyLanguageToStaticDom());
+
+el.settingsLangPills?.addEventListener('click', (e) => {
+  const btn = e.target.closest('.lang-opt-btn');
+  if (!btn) return;
+  const targetLang = btn.dataset.lang === 'en' ? 'en' : 'zh';
+  setLang(targetLang);
+  sound.ensureCtx(true);
+  sound.playDealTick(targetLang === 'en' ? 4 : 2);
 });
 
 el.openSettingsBtn?.addEventListener('click', () => {
@@ -1851,7 +2192,9 @@ el.hintComboBtn.addEventListener('click', () => {
     selectedTileIds = new Set(sorted.slice(0, roomState.requiredCount).map((t) => t.id));
     renderMyHand(roomState);
     renderActionBar(roomState);
-    showToast('手牌冇得打大，已自動幫你揀咗最細嘅牌，可以按「暗墊 (躝牌)」！');
+    showToast(isEn()
+      ? 'No beating combo available — auto-selected your weakest tiles to Fold Face-Down!'
+      : '手牌冇得打大，已自動幫你揀咗最細嘅牌，可以按「暗墊 (躝牌)」！');
     return;
   }
 
@@ -1899,4 +2242,5 @@ document.querySelector('.emote-panel').addEventListener('click', (e) => {
 });
 
 // Boot!
+applyLanguageToStaticDom();
 connect();

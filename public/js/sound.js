@@ -183,6 +183,7 @@ class SoundEngine {
     this.bgmStep = 0;
     this.unlocked = false;
     this.onStateChange = null;
+    this.onVoicePlay = null;
 
     this.voiceCache = new Map();
     this.voiceLoading = new Map();
@@ -838,6 +839,7 @@ class SoundEngine {
         const durSec = buffer.duration / baseRate;
         this.duckBgmFor(durSec);
         src.start(ctx.currentTime + 0.01);
+        this.onVoicePlay?.({ clipKey, charId: safeChar, durationSec: durSec });
         return durSec;
       }
     }
@@ -860,7 +862,9 @@ class SoundEngine {
         audioEl.playbackRate = baseRate;
         this.currentHtmlAudio = audioEl;
         await audioEl.play();
-        return Number.isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : 1.5;
+        const durSec = Number.isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : 1.5;
+        this.onVoicePlay?.({ clipKey, charId: safeChar, durationSec: durSec });
+        return durSec;
       } catch {}
     }
 
