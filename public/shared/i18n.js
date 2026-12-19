@@ -394,6 +394,10 @@ const DICT = {
 
     // Lobby
     sfMainTitle: '揀選你的香港雀神',
+    arcadeLong: '雀聖爭霸',
+    arcadeShort: '闖關',
+    arcadeDialogTitle: '🥋 香港雀聖爭霸 · 單人街機模式',
+    arcadeDialogSub: '挑戰全港 8 大地區雀神，由深水埗魚蛋檔打上九龍天台決賽場！',
     skinsLong: '外觀皮膚',
     skinsShort: '皮膚',
     settingsSkinsBtn: '🎨 牌枱 / 骨牌皮膚',
@@ -506,6 +510,10 @@ const DICT = {
 
     // Lobby
     sfMainTitle: 'Choose Your Hong Kong Champion',
+    arcadeLong: 'Arcade Mode',
+    arcadeShort: 'Arcade',
+    arcadeDialogTitle: '🥋 HK Champion Tour · Arcade Mode',
+    arcadeDialogSub: 'Defeat 8 iconic Hong Kong Bosses from Sham Shui Po to the Kowloon Rooftop Arena!',
     skinsLong: 'Table & Tile Skins',
     skinsShort: 'Skins',
     settingsSkinsBtn: '🎨 Table & Tile Skins',
