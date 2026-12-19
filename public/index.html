@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#06130f">
   <title>天九 SKY-9 ONLINE · 香港懷舊雀館實況版</title>
-  <link rel="stylesheet" href="/styles.css?v=270">
+  <link rel="stylesheet" href="/styles.css?v=280">
 </head>
 <body>
   <div id="srAnnouncer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
@@ -57,6 +57,9 @@
           <h1 class="sf-main-title">揀選你的香港雀神</h1>
         </div>
         <div class="sf-header-pills">
+          <button id="openArcadeBtn" type="button" class="btn btn-primary btn-sm sf-tut-pill" aria-controls="arcadeDialog">
+            🥋 <span class="btn-lbl-long">雀聖爭霸</span><span class="btn-lbl-short">闖關</span>
+          </button>
           <button id="openSkinsBtn" type="button" class="btn btn-gold btn-sm sf-tut-pill" aria-controls="skinsDialog">
             🎨 <span class="btn-lbl-long">外觀皮膚</span><span class="btn-lbl-short">皮膚</span>
           </button>
@@ -239,7 +242,10 @@
                 </table>
               </div>
               <div id="nextBankerNotice" class="next-banker-notice"></div>
+              <div id="arcadeResultBanner" class="arcade-result-banner" hidden></div>
               <div class="waiting-actions">
+                <button id="arcadeNextStageBtn" type="button" class="btn btn-gold btn-lg" hidden>🥋 挑戰下一關 →</button>
+                <button id="arcadeMapBtn" type="button" class="btn btn-emerald btn-lg" hidden>🗺️ 返回關卡地圖</button>
                 <button id="nextRoundBtn" type="button" class="btn btn-primary btn-lg">🎲 開始下一局</button>
                 <span id="waitHostNextText" class="muted-text" hidden>等待枱主按「開始下一局」...</span>
               </div>
@@ -428,7 +434,7 @@
 
         <div class="settings-version-bar">
           <span>天九 SKY-9 ONLINE</span>
-          <span id="appVersionBadge" class="version-pill">v2.7.1</span>
+          <span id="appVersionBadge" class="version-pill">v2.8.0</span>
         </div>
       </div>
     </div>
@@ -470,6 +476,22 @@
     </div>
   </dialog>
 
+  <!-- Native Modal Popup Window: 單人街機過關模式《香港雀聖爭霸》 -->
+  <dialog id="arcadeDialog" class="audio-dialog arcade-dialog" closedby="any" aria-labelledby="arcadeDialogTitle">
+    <div class="audio-dialog-shell arcade-dialog-shell">
+      <div class="audio-dialog-header">
+        <div>
+          <h2 id="arcadeDialogTitle" class="audio-dialog-title">🥋 香港雀聖爭霸 · 單人街機模式</h2>
+          <p class="audio-dialog-sub">挑戰全港 8 大地區雀神，由深水埗魚蛋檔打上九龍天台決賽場！</p>
+        </div>
+        <form method="dialog">
+          <button id="closeArcadeBtn" type="submit" class="cs-close-x" aria-label="關閉街機模式" autofocus>✕</button>
+        </form>
+      </div>
+      <div id="arcadeBody" class="arcade-body"></div>
+    </div>
+  </dialog>
+
   <!-- Native Modal Popup Window: Collectible Table Themes & Tile Skins Wardrobe -->
   <dialog id="skinsDialog" class="audio-dialog skins-dialog" closedby="any" aria-labelledby="skinsDialogTitle">
     <div class="audio-dialog-shell">
@@ -495,6 +517,6 @@
   <!-- Top-Layer Cinema English Subtitle Bar (shown in English mode while Cantonese VO plays) -->
   <div id="voiceSubtitleBar" class="voice-subtitle-bar" popover="manual" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="/js/app.js?v=271"></script>
+  <script type="module" src="/js/app.js?v=280"></script>
 </body>
 </html>
