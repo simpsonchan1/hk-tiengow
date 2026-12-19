@@ -4540,3 +4540,385 @@ dialog::backdrop {
     font-size: 0.84rem;
   }
 }
+
+/* ==========================================================================
+   COLLECTIBLE TABLE THEMES (NANO BANANA ART) & TILE SKIN ACCENTS
+   ========================================================================== */
+.sf-header-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Table Theme 2: 旺角霓虹夜市 (Mong Kok Neon Night) */
+body.table-skin-neon_mongkok .felt-table {
+  background:
+    radial-gradient(ellipse at center, rgba(10, 16, 36, 0.34) 0%, rgba(5, 8, 22, 0.62) 85%),
+    url('/assets/tables/table_neon_mongkok.jpg') center / 100% 100% no-repeat;
+  border-color: rgba(34, 211, 238, 0.65);
+  box-shadow:
+    inset 0 0 65px rgba(0, 0, 0, 0.62),
+    0 0 26px rgba(34, 211, 238, 0.18),
+    0 0 42px rgba(244, 114, 182, 0.12),
+    var(--shadow-lg);
+}
+body.table-skin-neon_mongkok .felt-corner {
+  border-color: rgba(34, 211, 238, 0.72);
+}
+body.table-skin-neon_mongkok .center-arena {
+  background: rgba(5, 10, 26, 0.32);
+  border-color: rgba(34, 211, 238, 0.28);
+}
+
+/* Table Theme 3: 懷舊茶餐廳紙皮石 (Retro Cha Chaan Teng) */
+body.table-skin-chachaanteng .felt-table {
+  background:
+    radial-gradient(ellipse at center, rgba(8, 38, 36, 0.22) 0%, rgba(4, 22, 20, 0.48) 85%),
+    url('/assets/tables/table_chachaanteng.jpg') center / 100% 100% no-repeat;
+  border-color: rgba(167, 243, 208, 0.55);
+  box-shadow:
+    inset 0 0 55px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(251, 191, 36, 0.35),
+    var(--shadow-lg);
+}
+body.table-skin-chachaanteng .felt-corner {
+  border-color: rgba(253, 230, 138, 0.7);
+}
+body.table-skin-chachaanteng .center-arena {
+  background: rgba(4, 24, 22, 0.28);
+  border-color: rgba(167, 243, 208, 0.26);
+}
+
+/* Table Theme 4: 金龍龍鳳大酒樓 (Imperial Dragon Banquet) */
+body.table-skin-imperial_dragon .felt-table {
+  background:
+    radial-gradient(ellipse at center, rgba(64, 10, 16, 0.22) 0%, rgba(30, 4, 8, 0.52) 85%),
+    url('/assets/tables/table_imperial_dragon.jpg') center / 100% 100% no-repeat;
+  border-color: rgba(251, 191, 36, 0.78);
+  box-shadow:
+    inset 0 0 65px rgba(0, 0, 0, 0.58),
+    0 0 28px rgba(251, 191, 36, 0.22),
+    var(--shadow-lg);
+}
+body.table-skin-imperial_dragon .felt-corner {
+  border-color: rgba(253, 224, 71, 0.8);
+}
+body.table-skin-imperial_dragon .center-arena {
+  background: rgba(34, 4, 8, 0.32);
+  border-color: rgba(251, 191, 36, 0.32);
+}
+
+/* Opponent mini tile backs match equipped Tile Skin! */
+body.tile-skin-active-imperial_jade .mini-back-dot {
+  background: linear-gradient(180deg, #1b6d4a, #0b3a27);
+  border-color: rgba(243, 208, 120, 0.85);
+}
+body.tile-skin-active-gold_dragon .mini-back-dot {
+  background: linear-gradient(180deg, #272015, #0a0805);
+  border-color: rgba(251, 191, 36, 0.92);
+}
+body.tile-skin-active-neon_hk .mini-back-dot {
+  background: linear-gradient(180deg, #171f42, #090c1f);
+  border-color: rgba(34, 211, 238, 0.92);
+}
+
+/* ==========================================================================
+   SKINS WARDROBE MODAL (#skinsDialog) & UNLOCK CELEBRATION TOAST
+   ========================================================================== */
+.skins-dialog {
+  width: min(860px, 95vw);
+  max-height: min(88dvh, 780px);
+}
+.skins-body {
+  padding: 14px 16px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.skins-career-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.skins-stat-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.skins-stat-pill.highlight {
+  background: rgba(234, 185, 73, 0.14);
+  border-color: rgba(253, 230, 138, 0.42);
+}
+.skins-stat-pill span {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  font-weight: 700;
+}
+.skins-stat-pill strong {
+  font-size: 1.05rem;
+  color: #fde68a;
+  font-weight: 900;
+}
+.skins-tab-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.skins-tab-btn {
+  padding: 10px 14px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(10, 24, 18, 0.78);
+  color: #cbd5e1;
+  font-weight: 800;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.skins-tab-btn.active {
+  border-color: var(--gold-bright);
+  background: linear-gradient(135deg, rgba(234, 185, 73, 0.25), rgba(180, 83, 9, 0.34));
+  color: #fef08a;
+  box-shadow: 0 0 16px rgba(234, 185, 73, 0.24);
+}
+.skins-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.skin-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(9, 20, 16, 0.92);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.skin-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--skin-accent, var(--gold-bright));
+}
+.skin-card.is-equipped {
+  border-color: #34d399;
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.25);
+}
+.skin-card.is-locked .skin-table-preview,
+.skin-card.is-locked .skin-tile-preview {
+  filter: saturate(0.75) brightness(0.84);
+}
+.skin-table-preview {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.skin-table-preview.is-classic-felt {
+  background: radial-gradient(ellipse at center, #16523a 0%, #08271b 85%);
+  border-bottom: 1px solid rgba(234, 185, 73, 0.35);
+}
+.skin-classic-emblem {
+  font-size: 1.15rem;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  color: rgba(253, 230, 138, 0.35);
+}
+.skin-tile-preview {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: radial-gradient(ellipse at center, #152b22 0%, #08120e 90%);
+}
+.skin-tile-bg-imperial_jade {
+  background: radial-gradient(ellipse at center, #0e3b29 0%, #051610 90%);
+}
+.skin-tile-bg-gold_dragon {
+  background: radial-gradient(ellipse at center, #2d1f0a 0%, #0a0704 90%);
+}
+.skin-tile-bg-neon_hk {
+  background: radial-gradient(ellipse at center, #18133b 0%, #060714 90%);
+}
+.skin-tile-fan {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.skin-demo-domino {
+  height: 92px;
+  width: auto;
+  aspect-ratio: 1 / 2;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.65));
+}
+.skin-rarity-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #e2e8f0;
+}
+.skin-rarity-badge.rarity-rare { background: rgba(6, 78, 59, 0.9); border-color: #34d399; color: #a7f3d0; }
+.skin-rarity-badge.rarity-epic { background: rgba(120, 53, 15, 0.92); border-color: #fbbf24; color: #fef08a; }
+.skin-rarity-badge.rarity-legendary { background: linear-gradient(135deg, #be185d, #7e22ce); border-color: #f9a8d4; color: #fff; }
+.skin-equipped-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 900;
+  background: rgba(16, 185, 129, 0.92);
+  color: #032117;
+}
+.skin-lock-overlay {
+  position: absolute;
+  bottom: 8px;
+  right: 10px;
+  font-size: 1.25rem;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.85));
+}
+.skin-card-body {
+  padding: 11px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+.skin-card-name {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 900;
+  color: #fef9c3;
+}
+.skin-card-desc {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  line-height: 1.38;
+}
+.skin-unlock-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: auto;
+}
+.skin-unlock-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+}
+.skin-unlock-req { color: #fde68a; font-weight: 700; }
+.skin-unlock-prog-txt { color: #94a3b8; font-weight: 700; white-space: nowrap; }
+.skin-prog-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.skin-prog-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #fbbf24);
+  transition: width 0.25s ease;
+}
+.skin-card-actions {
+  display: flex;
+}
+.skin-card-btn {
+  width: 100%;
+}
+.skins-demo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(234, 185, 73, 0.08);
+  border: 1px dashed rgba(234, 185, 73, 0.35);
+}
+.skins-demo-hint {
+  font-size: 0.78rem;
+  color: #cbd5e1;
+}
+
+/* Unlock Celebration Toast */
+.skin-unlock-toast {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 92;
+  max-width: min(520px, 92vw);
+  animation: resultPop 0.34s cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+.unlock-toast-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(16, 36, 28, 0.96), rgba(32, 22, 10, 0.96));
+  border: 2px solid #fde047;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75), 0 0 24px rgba(250, 204, 21, 0.28);
+}
+.unlock-toast-icon {
+  font-size: 1.65rem;
+}
+.unlock-toast-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.unlock-toast-tag {
+  font-size: 0.7rem;
+  font-weight: 900;
+  color: #fde047;
+  letter-spacing: 0.05em;
+}
+.unlock-toast-text strong {
+  font-size: 0.96rem;
+  color: #fff;
+}
+
+@media (max-width: 680px) {
+  .sf-header-pills {
+    gap: 5px;
+  }
+  .skins-career-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .skins-grid {
+    grid-template-columns: 1fr;
+  }
+  .skin-demo-domino {
+    height: 76px;
+  }
+  .skins-demo-bar {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+}

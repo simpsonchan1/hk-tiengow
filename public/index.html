@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#06130f">
   <title>天九 SKY-9 ONLINE · 香港懷舊雀館實況版</title>
-  <link rel="stylesheet" href="/styles.css?v=260">
+  <link rel="stylesheet" href="/styles.css?v=270">
 </head>
 <body>
   <div id="srAnnouncer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
@@ -56,9 +56,14 @@
           <span class="sf-arcade-tag">PLAYER SELECT</span>
           <h1 class="sf-main-title">揀選你的香港雀神</h1>
         </div>
-        <button id="openTutorialBtn" type="button" class="btn btn-gold-soft btn-sm sf-tut-pill" aria-controls="tutorialDialog">
-          🎓 <span class="btn-lbl-long">3 分鐘新手教學</span><span class="btn-lbl-short">教學</span>
-        </button>
+        <div class="sf-header-pills">
+          <button id="openSkinsBtn" type="button" class="btn btn-gold btn-sm sf-tut-pill" aria-controls="skinsDialog">
+            🎨 <span class="btn-lbl-long">外觀皮膚</span><span class="btn-lbl-short">皮膚</span>
+          </button>
+          <button id="openTutorialBtn" type="button" class="btn btn-gold-soft btn-sm sf-tut-pill" aria-controls="tutorialDialog">
+            🎓 <span class="btn-lbl-long">3 分鐘新手教學</span><span class="btn-lbl-short">教學</span>
+          </button>
+        </div>
       </div>
 
       <!-- Street Fighter Character Select Stage: Big Half-Body Showcase -> Single-Row 8 Fighters -> 3 Action Buttons -->
@@ -413,6 +418,7 @@
         </div>
 
         <div class="mixer-footer">
+          <button id="settingsSkinsBtn" type="button" class="btn btn-gold btn-sm">🎨 牌枱 / 骨牌皮膚</button>
           <button id="toggleMasterMuteBtn" type="button" class="btn btn-danger-soft btn-sm">🔇 全部靜音</button>
           <button id="testBeatVoiceBtn" type="button" class="btn btn-primary btn-sm">🗣️ 試聽「打！」</button>
           <button id="testCutInBtn" type="button" class="btn btn-gold-soft btn-sm">⚡ 預覽必殺特寫</button>
@@ -422,7 +428,7 @@
 
         <div class="settings-version-bar">
           <span>天九 SKY-9 ONLINE</span>
-          <span id="appVersionBadge" class="version-pill">v2.6.0</span>
+          <span id="appVersionBadge" class="version-pill">v2.7.0</span>
         </div>
       </div>
     </div>
@@ -464,12 +470,31 @@
     </div>
   </dialog>
 
+  <!-- Native Modal Popup Window: Collectible Table Themes & Tile Skins Wardrobe -->
+  <dialog id="skinsDialog" class="audio-dialog skins-dialog" closedby="any" aria-labelledby="skinsDialogTitle">
+    <div class="audio-dialog-shell">
+      <div class="audio-dialog-header">
+        <div>
+          <h2 id="skinsDialogTitle" class="audio-dialog-title">🎨 牌枱 &amp; 骨牌外觀收藏庫</h2>
+          <p class="audio-dialog-sub">打牌累積成就解鎖香港特色牌枱同骨牌皮膚，即時套用！</p>
+        </div>
+        <form method="dialog">
+          <button id="closeSkinsBtn" type="submit" class="cs-close-x" aria-label="關閉外觀收藏庫" autofocus>✕</button>
+        </form>
+      </div>
+      <div id="skinsBody" class="skins-body"></div>
+    </div>
+  </dialog>
+
+  <!-- Skin Unlock Celebration Toast -->
+  <div id="skinUnlockToast" class="skin-unlock-toast" role="status" aria-live="polite" hidden></div>
+
   <!-- Top-Layer Street Fighter Super Cut-In Banner (至尊 / 賀四大) -->
   <div id="superCutInLayer" class="super-cutin-layer" popover="manual" aria-hidden="true"></div>
 
   <!-- Top-Layer Cinema English Subtitle Bar (shown in English mode while Cantonese VO plays) -->
   <div id="voiceSubtitleBar" class="voice-subtitle-bar" popover="manual" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="/js/app.js?v=260"></script>
+  <script type="module" src="/js/app.js?v=270"></script>
 </body>
 </html>
