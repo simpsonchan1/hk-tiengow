@@ -129,7 +129,28 @@ export function chooseAiMove({
   isFinalTrick,
   playerTricksWon,
   playsSoFarCount,
+  aiTier = 'master',
 }) {
+  // Arcade Difficulty Scaling:
+  //   - 'rookie': occasionally plays looser legal moves (~35%) so newcomers learn & enjoy winning
+  //   - 'regular': balanced authentic Tien Gow play (~12% looseness)
+  //   - 'master': full optimal authentic Tien Gow strategy AI
+  const looseChance = aiTier === 'rookie' ? 0.35 : aiTier === 'regular' ? 0.12 : 0;
+  if (looseChance > 0 && hand.length > 0 && Math.random() < looseChance) {
+    if (isLead && hand.length >= 2) {
+      const singles = getAllValidCombos(hand, 1);
+      if (singles.length > 0) {
+        const sorted = [...singles].sort((a, b) => a.combo.rank - b.combo.rank);
+        return { tileIds: [sorted[0].tiles[0].id], wantFaceUp: true };
+      }
+    } else if (!isLead && !isFinalTrick) {
+      const beats = getBeatingCombos(hand, currentWinningCombo, { isFinalTrick, playerTricksWon });
+      if (beats.length > 0 && Math.random() < 0.5) {
+        return { tileIds: pickDiscardTiles(hand, requiredCount), wantFaceUp: false };
+      }
+    }
+  }
+
   if (isLead) {
     const allCombos = getAllValidCombos(hand);
     const earlyGame = hand.length >= 6; // Turns 1–2 (6..8 tiles left)

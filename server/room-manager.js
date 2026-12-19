@@ -11,6 +11,7 @@ import {
 } from '../public/shared/tiengow-rules.js';
 import { chooseAiMove } from './ai.js';
 import { HK_CHARACTERS, HK_CHAR_BY_ID } from '../public/shared/characters.js';
+import { getArcadeStage } from '../public/shared/arcade-stages.js';
 
 /**
  * Cryptographically unbiased Fisher-Yates shuffle + random-seat round-robin deal.
@@ -162,10 +163,11 @@ export class RoomManager {
     return list;
   }
 
-  createRoom(client, { title, isSolo = false, isPrivate = false, turnTimeoutSec } = {}) {
+  createRoom(client, { title, isSolo = false, isPrivate = false, turnTimeoutSec, arcadeStage = null } = {}) {
     if (client.roomCode) {
       this.leaveRoom(client, false);
     }
+    const stageDef = arcadeStage ? getArcadeStage(arcadeStage) : null;
     const code = genRoomCode(this.rooms);
     const cleanTitle = sanitizeText(title || `${client.name}嘅天九枱`, 28) || `${client.name}嘅天九枱`;
     const timerSec = turnTimeoutSec === undefined ? DEFAULT_TURN_TIMEOUT_SEC : sanitizeTurnTimeoutSec(turnTimeoutSec);
@@ -174,8 +176,11 @@ export class RoomManager {
     const room = {
       code,
       title: cleanTitle,
-      isSoloPrivate: Boolean(isSolo),
+      isSoloPrivate: Boolean(isSolo || stageDef),
       isPrivate: Boolean(isPrivate),
+      arcadeStage: stageDef ? stageDef.stage : null,
+      arcadeTier: stageDef ? stageDef.tier : null,
+      arcadeBossId: stageDef ? stageDef.bossId : null,
       hostClientId: client.id,
       phase: 'waiting', // 'waiting' | 'playing' | 'round_over'
       seats: [null, null, null, null],
@@ -222,7 +227,7 @@ export class RoomManager {
     this.rooms.set(code, room);
     this.pushSystemChat(room, `${client.name} 開咗新枱（房號：${code}）`);
 
-    if (isSolo) {
+    if (isSolo || stageDef) {
       this.startMatch(room, client);
     } else {
       this.broadcastRoomState(room);
@@ -443,6 +448,21 @@ export class RoomManager {
     }
     if (room.phase !== 'waiting') return;
 
+    // In Arcade Story Mode, seat the stage Boss directly across from the player (Seat 2)
+    if (room.arcadeBossId && !room.seats[2]) {
+      const bossChar = HK_CHAR_BY_ID.get(room.arcadeBossId) || HK_CHARACTERS[0];
+      room.seats[2] = {
+        seat: 2,
+        clientId: null,
+        name: `${bossChar.name} (BOSS)`,
+        avatar: bossChar.id,
+        isAi: true,
+        isBoss: true,
+        aiTier: room.arcadeTier || 'master',
+        connected: true,
+      };
+    }
+
     // Fill empty seats with distinct Hong Kong AI characters
     const usedAvatars = new Set(room.seats.filter(Boolean).map((s) => s.avatar));
     const availableChars = HK_CHARACTERS.filter((c) => !usedAvatars.has(c.id));
@@ -463,6 +483,7 @@ export class RoomManager {
           name: `${ch.name} (電腦)`,
           avatar: ch.id,
           isAi: true,
+          aiTier: room.arcadeTier || 'master',
           connected: true,
         };
       }
@@ -753,6 +774,7 @@ export class RoomManager {
         isFinalTrick,
         playerTricksWon: room.tricksWon[seat],
         playsSoFarCount: room.trickPlays.length,
+        aiTier: occupant.aiTier || room.arcadeTier || 'master',
       });
 
       this.pushSystemChat(room, `⏱️ ${occupant.name} 思考超時，系統自動代出牌。`);
@@ -794,6 +816,7 @@ export class RoomManager {
         isFinalTrick,
         playerTricksWon: room.tricksWon[seat],
         playsSoFarCount: room.trickPlays.length,
+        aiTier: occupant.aiTier || room.arcadeTier || 'master',
       });
 
       const ok = this.executeMove(room, seat, move.tileIds, move.wantFaceUp);
@@ -907,6 +930,10 @@ export class RoomManager {
         roundSeq: room.roundSeq,
         serverNow: Date.now(),
         turnDeadline: room.turnDeadline,
+        isPrivate: Boolean(room.isPrivate),
+        arcadeStage: room.arcadeStage || null,
+        arcadeTier: room.arcadeTier || null,
+        arcadeBossId: room.arcadeBossId || null,
         turnDurationMs: room.turnDurationMs,
         bankerSeat: room.bankerSeat,
         bankerStreak: room.bankerStreak,
@@ -1002,6 +1029,7 @@ export class RoomManager {
           isSolo: Boolean(msg.isSolo),
           isPrivate: Boolean(msg.isPrivate),
           turnTimeoutSec: msg.turnTimeoutSec,
+          arcadeStage: msg.arcadeStage || null,
         });
         break;
       }
