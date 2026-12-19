@@ -202,7 +202,7 @@ function buildStages() {
   ];
 }
 
-export function initInteractiveTutorial({ dialog, bodyEl, getMyAvatar, onTriggerCutIn, onFinishAndPlay }) {
+export function initInteractiveTutorial({ dialog, bodyEl, getMyAvatar, onTriggerCutIn, onFinishAndPlay, onTutorialComplete }) {
   if (!dialog || !bodyEl) return { open: () => {}, refresh: () => {} };
 
   let stageIdx = 0;
@@ -413,6 +413,7 @@ export function initInteractiveTutorial({ dialog, bodyEl, getMyAvatar, onTrigger
         sound.playFanfare();
         sound.playVoice('win_round', getMyAvatar());
         try { localStorage.setItem('tg_tutorial_done', '1'); } catch {}
+        onTutorialComplete?.();
       } else {
         sound.playDiscardThud();
       }

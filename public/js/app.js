@@ -31,6 +31,8 @@ import {
   buildDownloadableChartSvg,
 } from './reference-chart.js';
 import { initInteractiveTutorial } from './tutorial.js';
+import { initSkinsWardrobe, applyEquippedCosmeticsToDom } from './skins-ui.js';
+import { recordCareerProgress } from '../shared/cosmetics.js';
 import { sound } from './sound.js';
 
 // ---------- DOM References ----------
@@ -76,8 +78,12 @@ const el = {
   mixerVoiceToggle: document.getElementById('mixerVoiceToggle'),
   testBeatVoiceBtn: document.getElementById('testBeatVoiceBtn'),
   testCutInBtn: document.getElementById('testCutInBtn'),
+  settingsSkinsBtn: document.getElementById('settingsSkinsBtn'),
   settingsTutorialBtn: document.getElementById('settingsTutorialBtn'),
   testClackBtn: document.getElementById('testClackBtn'),
+  openSkinsBtn: document.getElementById('openSkinsBtn'),
+  skinsDialog: document.getElementById('skinsDialog'),
+  skinsBody: document.getElementById('skinsBody'),
   openTutorialBtn: document.getElementById('openTutorialBtn'),
   tutorialDialog: document.getElementById('tutorialDialog'),
   tutorialBody: document.getElementById('tutorialBody'),
@@ -349,6 +355,10 @@ attachLightDismissFallback(el.cheatSheetDialog);
 attachLightDismissFallback(el.settingsDialog);
 attachLightDismissFallback(el.joinPrivateDialog);
 attachLightDismissFallback(el.tutorialDialog);
+attachLightDismissFallback(el.skinsDialog);
+
+// Apply persisted Table & Tile Skins immediately on boot
+applyEquippedCosmeticsToDom();
 
 // ---------- Street Fighter Super Move Cut-In (至尊 / 賀四大 / 天九地八人七和五 / 雙天雙地) ----------
 let superCutInTimer = null;
@@ -457,12 +467,33 @@ function getCutInKindForPlay(play) {
   return null;
 }
 
+// Initialize Collectible Table & Tile Skins Wardrobe
+const skinsWardrobe = initSkinsWardrobe({
+  dialog: el.skinsDialog,
+  bodyEl: el.skinsBody,
+  onSkinsChanged: () => {
+    if (el.cheatSheetBody) el.cheatSheetBody.innerHTML = renderDockedCheatSheetHtml();
+    if (roomState) {
+      renderSeats(roomState);
+      renderTrickBoard(roomState, null);
+      renderMyHand(roomState);
+    }
+    tutorial.refresh?.();
+  },
+});
+
 // Initialize 5-Stage Interactive Tutorial
 const tutorial = initInteractiveTutorial({
   dialog: el.tutorialDialog,
   bodyEl: el.tutorialBody,
   getMyAvatar: () => myAvatar,
   onTriggerCutIn: triggerSuperCutIn,
+  onTutorialComplete: () => {
+    const { newlyUnlocked } = recordCareerProgress({ tutorialDone: true });
+    if (newlyUnlocked.length > 0) {
+      skinsWardrobe.showUnlockBanner(newlyUnlocked);
+    }
+  },
   onFinishAndPlay: () => {
     saveProfile();
     sound.ensureCtx(true);
@@ -1115,10 +1146,27 @@ function onRoomState(state) {
       if (voiceKey) {
         sound.playVoice(voiceKey, actorSeat?.avatar);
       }
+
+      // Track player's own 至尊 / 賀四大 career milestones for skin unlocks!
+      if (latest.seat === state.mySeat && latest.faceUp && latest.combo) {
+        if (latest.combo.isSupreme || latest.combo.isQuartet) {
+          const { newlyUnlocked } = recordCareerProgress({
+            supremePlayed: latest.combo.isSupreme ? 1 : 0,
+            quartetPlayed: latest.combo.isQuartet ? 1 : 0,
+          });
+          if (newlyUnlocked.length > 0) skinsWardrobe.showUnlockBanner(newlyUnlocked);
+        }
+      }
     }
     if (state.trickResolving && !prevState?.trickResolving) {
       sound.playTrickWin();
       triggerTrickSweep(state);
+      if (state.lastTrickResult && state.lastTrickResult.winnerSeat === state.mySeat) {
+        const { newlyUnlocked } = recordCareerProgress({
+          tricksGained: state.lastTrickResult.tricksGained || 1,
+        });
+        if (newlyUnlocked.length > 0) skinsWardrobe.showUnlockBanner(newlyUnlocked);
+      }
     }
     if (state.lastBonusEvent && state.lastBonusEvent.id !== lastBonusId) {
       lastBonusId = state.lastBonusEvent.id;
@@ -1130,6 +1178,17 @@ function onRoomState(state) {
     sound.playFanfare();
     const winnerAvatar = state.lastRoundSummary?.players?.[state.lastRoundSummary.winnerSeat]?.avatar;
     setTimeout(() => sound.playVoice('win_round', winnerAvatar), 280);
+
+    // Record completed round, win & career score -> unlock collectible skins!
+    const myRow = state.lastRoundSummary?.players?.[state.mySeat];
+    const { newlyUnlocked } = recordCareerProgress({
+      roundsPlayed: 1,
+      roundsWon: state.lastRoundSummary?.winnerSeat === state.mySeat ? 1 : 0,
+      totalScore: myRow?.totalScore,
+    });
+    if (newlyUnlocked.length > 0) {
+      setTimeout(() => skinsWardrobe.showUnlockBanner(newlyUnlocked), 900);
+    }
   }
 
   if (!state.trickResolving && trickSweepTimer) {
@@ -1793,6 +1852,8 @@ function applyLanguageToStaticDom() {
 
   // Lobby Street Fighter Header & Buttons
   setText('.sf-main-title', t('sfMainTitle'));
+  setText('#openSkinsBtn .btn-lbl-long', t('skinsLong'));
+  setText('#openSkinsBtn .btn-lbl-short', t('skinsShort'));
   setText('#openTutorialBtn .btn-lbl-long', t('tutorialLong'));
   setText('#openTutorialBtn .btn-lbl-short', t('tutorialShort'));
   setText('.sf-name-label', t('playerNameLabel'));
@@ -1869,6 +1930,7 @@ function applyLanguageToStaticDom() {
   if (timerLblEl) timerLblEl.textContent = t('timerLabel');
   const tileNamesLblEl = el.toggleTileNamesBtn?.previousElementSibling;
   if (tileNamesLblEl) tileNamesLblEl.textContent = t('tileNamesLabel');
+  setText('#settingsSkinsBtn', t('settingsSkinsBtn'));
   setText('#testBeatVoiceBtn', t('testBeatBtn'));
   setText('#testCutInBtn', t('testCutInBtn'));
   setText('#settingsTutorialBtn', t('settingsTutBtn'));
@@ -1892,12 +1954,15 @@ function applyLanguageToStaticDom() {
   setText('#joinCodeForm button[type="submit"]', t('joinSubmitBtn'));
   setText('#tutorialDialogTitle', t('tutTitle'));
   setText('#tutorialDialog .audio-dialog-sub', t('tutSub'));
+  setText('#skinsDialogTitle', t('skinsDialogTitle'));
+  setText('#skinsDialog .audio-dialog-sub', t('skinsDialogSub'));
 
   // Re-render dynamic views live
   renderCharacterPicker();
   renderLobby(lastLobbyRooms);
   syncAudioButtons();
   tutorial.refresh?.();
+  skinsWardrobe.refresh?.();
   if (roomState) {
     if (roomState.phase === 'waiting') {
       el.hudRoundInfo.textContent = en ? `${roomState.title} · Waiting` : `${roomState.title} · 等待開局`;
@@ -2009,6 +2074,13 @@ el.testCutInBtn?.addEventListener('click', () => {
     comboLabel: '至尊 (大頭六+山雞)',
     tiles: [],
   });
+});
+el.settingsSkinsBtn?.addEventListener('click', () => {
+  if (el.settingsDialog?.open) el.settingsDialog.close();
+  skinsWardrobe.open('table');
+});
+el.openSkinsBtn?.addEventListener('click', () => {
+  skinsWardrobe.open('table');
 });
 el.settingsTutorialBtn?.addEventListener('click', () => {
   if (el.settingsDialog?.open) el.settingsDialog.close();
